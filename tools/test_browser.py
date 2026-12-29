@@ -10,6 +10,7 @@ from urllib.request import urlopen
 
 from serve import ROOT, ThreadingHTTPServer, handler
 from test_splats import fixture
+from manifest import build
 
 
 def run():
@@ -23,6 +24,10 @@ def run():
             subprocess.run([sys.executable, "tools/pack_splats.py", "--ply", ply, "--cameras", camera,
                             "--route", route, "--start-km", str(start), "--end-km", str(end),
                             "--limit", str(budget), "--out", root / name], cwd=ROOT, check=True)
+        report = build(root)["sections"]
+        assert len(report)==3 and len(report[0]["levels"])==2
+        assert report[0]["next"]==report[1]["id"] and report[1]["next"] is None
+        assert report[2]["previous"] is None and all(s["status"]=="preview" for s in report)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler(root)) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             url = f"http://127.0.0.1:{server.server_port}"

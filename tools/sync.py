@@ -13,8 +13,8 @@ ALLOWED = re.compile(r"(?:[A-Z_]+\.md|\.gitignore|verify\.cjs|(?:dist|docs|tools
 SENSITIVE = re.compile(rb"(?i)(?:-----BEGIN [A-Z ]*PRIVATE KEY|(?:gh[pousr]_|github_pat_|glpat-)[\w-]{14,}|https?://[^\s/]+:[^\s/]+@|(?:/(?:Users|home)/)[\w.-]+/|(?:192\.168|172\.(?:1[6-9]|2\d|3[01])|10\.\d+)\.\d+\.\d+|hasPhotos\s*=\s*true|(?:token|password|api_key)\s*[:=]\s*['\"][^'\"\s]{8,})")
 
 
-def git(*args, cwd=ROOT):
-    return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+def git(*args, cwd=None):
+    return subprocess.check_output(["git", *args], cwd=cwd or ROOT, text=True).rstrip('\n')
 
 
 def check(base, tip="HEAD"):
