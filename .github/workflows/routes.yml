@@ -1,0 +1,25 @@
+name: Route checks
+on:
+  push:
+    branches: [codex/route-segments]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 -m pip install numpy==2.2.6
+      - run: node verify.cjs
+      - run: python3 -B tools/test_splats.py
