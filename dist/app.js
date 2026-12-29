@@ -103,6 +103,7 @@ function render(stamp){
  let usePhoto=isPOI&&hasPhotos;
  let sky=mode==='fly'||mode==='film'&&!isPOI&&[1,3,4,6,8,10].includes(i);
  const local=live&&localPlayer.active(car,mode,km);
+ if(!live)localPlayer.idle();
  const mesh=!home&&!map&&!local&&(live||sky),cab=!local&&!home&&!map&&!mesh&&!usePhoto;
  const scene=home?'home':map?'map':local?'splat':mesh?'3d':usePhoto?'photo':'forward';
  const distance3=car?instant*360:railCursor*125,area=district(car,distance3);
@@ -269,15 +270,30 @@ function about(){
  <h3>影像和地图</h3><p class="desc">${hasPhotos?'景点详情里的实拍照片标有来源，可点开查看原文。实拍镜头采用估算景深呈现轻微视差。':''}${hasPhotos?'车窗外的远景取材于区段实拍照片，可以点“取材原图”看照片和出处。照片拍摄于不同季节和机位，部分展示主线周边风景，不能据此判断列车或汽车经过时的实际视野。':'公开版使用生成的远景，可点“取材出处”查阅各段的参考影像。'}片头、近景材质和部分场景由人工智能生成。前视和俯瞰共享压缩后的路线，沿途物体、地形和光照均为模拟。未使用沿线实测扫描或连续行车录像。环境声为合成音效。</p>
  <p class="desc">地图以车站坐标和道路途经地为锚点，连接线、山地晕渲和公路分段里程为示意。公里数代表主线进度，未计入景区接驳和支线距离。线路节点不代表实际车次停站。请勿用于行车导航。</p>
  <h3>穿越山体</h3><p class="desc">第一视角或俯瞰时点“下一隧道”，即可跳到接近洞口的镜头。俯瞰会进入三维动画。隧道数量、洞长、断面、照明与洞口位置经过艺术与时间压缩，场景仅表达穿山过程。铁路参考<a target="_blank" rel="noreferrer" href="https://www.tdbzy.com/index.php?a=index&aid=495094&c=View&m=home">铁道兵建设回忆</a>和<a target="_blank" rel="noreferrer" href="https://zh.wikipedia.org/wiki/京原铁路">京原线资料</a>。</p><h3>沿途影像原片</h3><p class="desc">以下链接会在新窗口打开原作者的行车记录，拍摄日期和方向与本次漫游可能不同。</p><a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/BV1cY4y1X7wi/">铁路实录 · 北京西与涞源往返</a>　<a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/BV1zN4y1q7Y5/">公路实录 · 晋冀界至涞源湖</a>
- <h3>本地三维重建</h3><p class="desc">可为一段铁路或公路加载 3D Gaussian Splatting 模型。请同时选择由项目工具导出的 .splat 和 .json 文件。模型只在本页读取，离开区段后自动恢复常规场景。</p>
- <div id="localControls" class="actions"><button id="addSegment" class="glass">导入本地 3DGS</button><button id="playSegment" class="glass">播放区段</button><button id="forgetSegment" class="glass">移除模型</button></div><p id="segmentStatus" role="status"></p>
+ <h3>本地三维重建</h3><p class="desc">一次可选择多个区段的 .json 和 .splat 文件。可同时载入铁路与公路。未覆盖的路段仍显示模拟场景。文件只在当前页面读取。</p>
+ <div id="localControls" class="actions"><button id="addSegment" class="glass">导入本地 3DGS</button><button id="serverSegment" class="glass" hidden>连接本地模型库</button></div>
+ <div id="sectionLibrary" hidden><select id="sectionChoice" aria-label="选择重建区段"></select>
+ <div class="actions"><button id="playSegment" class="glass">播放区段</button><button id="forgetSegment" class="glass">移除全部</button></div></div><p id="segmentStatus" role="status"></p>
  <h3>线路与文物资料</h3><p class="desc"><a target="_blank" rel="noreferrer" href="https://zh.wikipedia.org/wiki/京原铁路车站列表">京原铁路车站列表</a>　<a target="_blank" rel="noreferrer" href="https://baike.baidu.com/item/京原公路/16828409">京原公路</a>　<a target="_blank" rel="noreferrer" href="https://jtgl.beijing.gov.cn/jgj/jgxx/94246/mtlj/127235/index.html">北京交管局</a>　<a target="_blank" rel="noreferrer" href="https://www.xzrbw.com/info/3078/365525.htm">边靖楼</a>　<a target="_blank" rel="noreferrer" href="https://www.sxwhzyw.cn/pd512393558.html">普济桥</a>　<a target="_blank" rel="noreferrer" href="https://zhuanti.mct.gov.cn/xcss2024_xcygj/shanxi/detail/7212.html">乐游原平</a></p></div>`)
- const s=localPlayer.info;
- $('playSegment').hidden=$('forgetSegment').hidden=!s;
- if(s)$('segmentStatus').textContent=(s.route==='rail'?'京原铁路':'京原公路')+' · '+s.startKm+' 至 '+s.endKm+' 公里 · '+s.count.toLocaleString()+' 个高斯点';
+ const entries=localPlayer.entries,picker=$('sectionChoice');
+ $('sectionLibrary').hidden=!entries.length;
+ entries.forEach(({s,a,b},i)=>{
+   const label=(s.route==='rail'?'京原铁路':'京原公路')+' · '+(s.view==='ride'?'前视':'俯瞰')+' · '+a.toFixed(3)+' – '+b.toFixed(3)+' km';
+   picker.add(new Option(label,String(i)))
+ });
+ picker.selectedIndex=localPlayer.selected;
+ if(entries.length)$('segmentStatus').textContent='已载入 '+entries.length+' 段，按位置预读下一段。再次导入会替换当前列表。';
  $('addSegment').onclick=()=>$('segmentFiles').click();
- $('playSegment').onclick=localPlayer.start;
- $('forgetSegment').onclick=()=>{localPlayer.clear();$('segmentStatus').textContent='已移除本地模型';$('playSegment').hidden=$('forgetSegment').hidden=true}
+ $('playSegment').onclick=()=>localPlayer.start(picker.selectedIndex);
+ $('forgetSegment').onclick=()=>{localPlayer.clear();$('segmentStatus').textContent='已移除本地模型';$('sectionLibrary').hidden=true};
+ if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('library')==='1'){
+   $('serverSegment').hidden=false;
+   $('serverSegment').onclick=async()=>{
+     $('segmentStatus').textContent='正在读取本地模型目录…';
+     try{await localPlayer.load(await serverSections())}
+     catch(err){if($('segmentStatus'))$('segmentStatus').textContent='未能加载。'+err.message}
+   }
+ }
 }
 $('segmentFiles').onchange=async e=>{
  const el=e.currentTarget;
