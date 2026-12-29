@@ -45,3 +45,8 @@ jobs:
           git clone --quiet --filter=blob:none --no-checkout https://github.com/openMVG/Image_datasets.git "$RUNNER_TEMP/source"
           git -C "$RUNNER_TEMP/source" checkout 323989164b1ea003aade5bf49480630ffc64acde -- Drone/Palm_Desert_Micro LICENSE
           python3 -B tools/sfm_check.py "$RUNNER_TEMP/source/Drone/Palm_Desert_Micro" "$RUNNER_TEMP/validation"
+      - name: Fit fixed-center Gaussians and measure withheld views
+        run: |
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python3 -m pip install scikit-image==0.25.2
+          python3 -B tools/fit_check.py "$RUNNER_TEMP/validation"
