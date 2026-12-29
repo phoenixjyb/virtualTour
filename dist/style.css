@@ -222,3 +222,6 @@ canvas.warming{background:#142a26 url(horizon.webp) center/cover!important}
 #localControls{flex-wrap:wrap;gap:9px;margin:8px 0}
 #localControls button{font-size:14px;height:39px;padding:0 16px}
 #segmentStatus{color:#ffda99;font-size:14px}
+
+#sectionChoice{font:inherit;max-width:100%;margin:6px 0 12px;padding:9px 12px;background:#132c32;color:#fff;border:1px solid #ffffff50;border-radius:10px}
+#sectionLibrary .actions{flex-wrap:wrap;gap:10px}

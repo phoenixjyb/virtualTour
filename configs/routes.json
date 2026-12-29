@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "routes": [
+    {
+      "route": "rail",
+      "title": "京原铁路",
+      "endKm": 418.578,
+      "displayLengthKm": 418.64,
+      "pilot": {
+        "id": "rail-shidu-pingyu",
+        "name": "十渡至平峪",
+        "corridorKm": [
+          73.307,
+          78.371
+        ],
+        "targetMetres": [
+          100,
+          300
+        ],
+        "status": "awaiting_authorized_video",
+        "sourceCandidates": [
+          "rail-6437"
+        ]
+      },
+      "missingKm": [
+        [
+          0,
+          418.578
+        ]
+      ]
+    },
+    {
+      "route": "road",
+      "title": "历史京原公路",
+      "endKm": 511,
+      "displayLengthKm": 511,
+      "pilot": {
+        "id": "road-xiayunling",
+        "name": "霞云岭山区",
+        "corridorKm": null,
+        "targetMetres": [
+          100,
+          300
+        ],
+        "status": "awaiting_authorized_video_and_alignment",
+        "sourceCandidates": [
+          "road-g108"
+        ]
+      },
+      "missingKm": [
+        [
+          0,
+          511
+        ]
+      ]
+    }
+  ],
+  "sections": []
+}

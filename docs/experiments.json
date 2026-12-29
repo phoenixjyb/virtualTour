@@ -1,0 +1,58 @@
+[
+  {
+    "run": "https://github.com/phoenixjyb/virtualTour/actions/runs/52486773656",
+    "commit": "ee9a713169164510db8b3ac60536145b0822880f",
+    "dataset": "openMVG Palm Desert Micro",
+    "type": "technical_validation",
+    "route": null,
+    "hardware": "GitHub-hosted Linux CPU, headless Chrome with SwiftShader enabled",
+    "sfm": {
+      "pycolmap": "3.13.0",
+      "input_views": 21,
+      "registered": 21,
+      "fraction": 1,
+      "points": 13130,
+      "component": 0,
+      "components": 1,
+      "first": 0,
+      "last": 20,
+      "max_skipped": 0,
+      "max_step_ratio": 1.135,
+      "reprojection_px": 0.2992,
+      "seconds": 67.18,
+      "sequential": false
+    },
+    "fit": {
+      "method": "CPU fixed-center isotropic",
+      "torch": "2.8.0+cpu",
+      "width": 192,
+      "height": 108,
+      "train": 18,
+      "evaluation": 3,
+      "steps": 108,
+      "seconds": 10.09,
+      "initial": {
+        "psnr_db": 12.983,
+        "ssim": 0.26953
+      },
+      "final": {
+        "psnr_db": 15.412,
+        "ssim": 0.42368
+      },
+      "splats": 13130,
+      "bytes": 420160
+    },
+    "browser": {
+      "width": 1920,
+      "height": 1080,
+      "loadMs": 508.29999999998836,
+      "frames": 30,
+      "ms": 10495.600000000035,
+      "fpsWithReadback": 2.9,
+      "changed": 44989
+    },
+    "peakVram": null,
+    "lpips": null,
+    "geographicAlignment": null
+  }
+]

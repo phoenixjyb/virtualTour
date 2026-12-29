@@ -1,0 +1,75 @@
+name: Route checks
+on:
+  push:
+    branches: [codex/route-segments]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python3 -m pip install numpy==2.2.6
+      - run: node verify.cjs
+      - run: python3 -B tools/test_splats.py
+      - run: node tools/test_sections.cjs
+      - run: node tools/test_inventory.cjs
+      - run: npm install --no-save --ignore-scripts playwright-core@1.55.1
+      - run: python3 -B tools/test_browser.py
+      - run: |
+          if ! command -v ffprobe; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          python3 -m pip install opencv-python-headless==4.11.0.86
+          bash -n tools/setup_gpu.sh
+          python3 -m compileall -q tools
+          python3 -B tools/test_pipeline.py
+          python3 -B tools/worker.py --help
+      - name: Scan the public change history
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TIP: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B tools/sync.py check --base "$BASE" --tip "$TIP"
+  outdoor:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[sfm]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python3 -m pip install pycolmap==3.13.0 numpy==2.2.6 pillow==11.3.0
+      # Technical validation only. Palm Desert Micro by Pierre Moulon, CC BY-NC 4.0.
+      # Never upload the data, reconstructed poses or model to this repository.
+      - name: Register the 21 outdoor test views on CPU
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/openMVG/Image_datasets.git "$RUNNER_TEMP/source"
+          git -C "$RUNNER_TEMP/source" checkout 323989164b1ea003aade5bf49480630ffc64acde -- Drone/Palm_Desert_Micro LICENSE
+          python3 -B tools/sfm_check.py "$RUNNER_TEMP/source/Drone/Palm_Desert_Micro" "$RUNNER_TEMP/validation"
+      - name: Fit fixed-center Gaussians and measure withheld views
+        run: |
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python3 -m pip install scikit-image==0.25.2
+          python3 -B tools/fit_check.py "$RUNNER_TEMP/validation"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright-core@1.55.1
+      - run: node tools/bench_preview.cjs "$RUNNER_TEMP/validation"

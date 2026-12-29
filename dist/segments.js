@@ -24,7 +24,7 @@ const splatMath=(()=>{
    if(!Array.isArray(frames)||frames.length<2||frames.length>36000||
       !frames.every(p=>Array.isArray(p)&&p.length===13&&p.every(Number.isFinite)&&p[12]>8&&p[12]<155))
      throw Error('请导入配套的透视相机路径');
-   if(typeof file!=='string'||!/^[-_a-zA-Z0-9]+\.splat$/.test(file)||bytes<32||bytes%32||bytes>32*1500000||bytes!==section.count*32)
+   if(!Number.isSafeInteger(section.count)||typeof file!=='string'||!/^[-_a-zA-Z0-9]+\.splat$/.test(file)||bytes<32||bytes%32||bytes>32*1500000||bytes!==section.count*32)
      throw Error('模型文件名、点数或大小不匹配');
    for(let i=0;i<frames.length;i++){
      const p=frames[i],x=[p[0],p[4],p[8]],y=[p[1],p[5],p[9]],z=[p[2],p[6],p[10]];
@@ -153,7 +153,7 @@ function gaussianRenderer(canvas,data){
  return {
    draw(pose,zoom){
      const {eye,right,up,front,fov}=pose;
-     const d=Math.min(devicePixelRatio,1600/canvas.clientWidth,1000/canvas.clientHeight);
+     const d=Math.min(devicePixelRatio,1920/canvas.clientWidth,1080/canvas.clientHeight);
      const w=Math.max(1,Math.round(canvas.clientWidth*d)),h=Math.max(1,Math.round(canvas.clientHeight*d));
      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
      gl.viewport(0,0,w,h);gl.clearColor(.125,.16,.19,1);gl.clear(gl.COLOR_BUFFER_BIT);
@@ -167,68 +167,144 @@ function gaussianRenderer(canvas,data){
  }
 }
 
-// A local calibration stays in memory until removed or the tab is closed.
+// A route can contain disjoint intervals or overlapping captures. Split the
+// overlap at its midpoint; keep the original camera parameterization on each side.
+function sectionTimeline(specs){
+ const rows=specs.slice().sort((a,b)=>a.startKm-b.startKm);
+ let offset=0;
+ function base(k){
+   return rows[0].route==='road'?stationToChapter(k,tracks[1])*leg:stationProgress(railBook,k)*7
+ }
+ const items=rows.map((s,i)=>{
+   const prev=rows[i-1],next=rows[i+1];
+   if(prev&&(s.startKm===prev.startKm||s.endKm<=prev.endKm||
+       i>=2&&rows[i-2].endKm>s.startKm))throw Error('同一视角不能嵌套或三段重叠，请调整区段范围');
+   const a=prev&&prev.endKm>s.startKm?(s.startKm+prev.endKm)/2:s.startKm;
+   const b=next&&next.startKm<s.endKm?(s.endKm+next.startKm)/2:s.endKm;
+   const begin=base(a)+offset,end=begin+s.seconds*(b-a)/(s.endKm-s.startKm);
+   offset=end-base(b);
+   return {s,a,b,begin,end,offset}
+ });
+ function locate(value,field){
+   let low=0,high=items.length;
+   while(low<high){
+     const mid=(low+high)>>1;
+     if(items[mid][field]<=value)low=mid+1;else high=mid
+   }
+   return low-1
+ }
+ function toClock(k){
+   const r=items[locate(k,'a')];
+   if(r&&k<=r.b)return r.begin+(r.end-r.begin)*(k-r.a)/(r.b-r.a);
+   return base(k)+(r?r.offset:0)
+ }
+ function toChapter(t){
+   const r=items[locate(t,'begin')],road=rows[0].route==='road';
+   if(r&&t<=r.end)return leg*stationToChapter(mix(r.a,r.b,(t-r.begin)/(r.end-r.begin)),tracks[+road]);
+   const elapsed=t-(r?r.offset:0);
+   return road?elapsed:railTime(elapsed/7)
+ }
+ return {items,locate,toClock,toChapter}
+}
+
 function localSectionPlayer(){
- let current=null,renderer=null;
  const canvas=document.getElementById('splats');
- function section(car,view){
-   return current&&current.route===(car?'road':'rail')&&current.view===view?current:null
+ let groups=new Map(),entries=[],rendered=null,renderer=null,generation=0,selected=0;
+ const cache=new Map(),failed=new Set();
+ const key=s=>s.route+'/'+s.view;
+ const section=(car,view)=>groups.get((car?'road':'rail')+'/'+view);
+ function release(){
+   if(renderer)renderer.dispose();
+   renderer=rendered=null
+ }
+ function discard(s){
+   cache.get(s)?.abort?.abort();cache.delete(s)
+ }
+ function flush(){for(const s of cache.keys())discard(s)}
+ function clear(){
+   ++generation;flush();failed.clear();release();
+   groups.clear();entries=[];selected=0;canvas.hidden=true;sceneId='';dirty=true
+ }
+ // Cache at most two binary models. The canvas owns only one WebGL program.
+ // A late read after a seek, removal or replacement cannot change the scene.
+ function prepare(s){
+   if(!s||failed.has(s)||cache.has(s))return;
+   const record={bytes:null,abort:s.blob.cancelable?new AbortController():null};
+   cache.set(s,record);
+   Promise.resolve().then(()=>s.blob.arrayBuffer(record.abort?.signal)).then(bytes=>{
+     if(cache.get(s)!==record)return;
+     if(bytes.byteLength!==s.count*32)throw Error('模型大小与清单不符');
+     record.bytes=bytes;dirty=true
+   }).catch(err=>{
+     if(cache.get(s)!==record)return;
+     cache.delete(s);failed.add(s);dirty=true;toast('区段读取失败，沿用模拟场景。'+err.message)
+   })
  }
  function active(car,view,km){
-   const s=section(car,view);
-   return !!s&&km>=s.startKm-1e-7&&km<=s.endKm+1e-7
- }
- function secondsAt(section,km){
-   return section.route==='road'?stationToChapter(km,tracks[1])*16:stationProgress(railBook,km)*7
- }
- // Outside a local reconstruction, retain the normal station-by-station clock. Inside,
- // follow the calibrated physical distance instead of changing velocity at each station.
- function toClock(s,km){
-   const start=secondsAt(s,s.startKm),end=secondsAt(s,s.endKm);
-   if(km>=s.startKm&&km<=s.endKm)return start+s.seconds*(km-s.startKm)/(s.endKm-s.startKm);
-   return splatMath.clock(secondsAt(s,km),start,end,s.seconds,true)
- }
- function toChapter(s,elapsed){
-   const start=secondsAt(s,s.startKm),end=secondsAt(s,s.endKm);
-   if(elapsed>=start&&elapsed<=start+s.seconds){
-     const k=mix(s.startKm,s.endKm,(elapsed-start)/s.seconds);
-     return leg*stationToChapter(k,tracks[s.route==='road'?1:0])
+   const group=section(car,view);
+   const i=group?group.locate(km+1e-8,'a'):-1;
+   const row=group?.items[i],next=group?.items[i+1];
+   const current=row&&km<=row.b+1e-8?row.s:null;
+   const ahead=next&&group.toClock(next.a)-group.toClock(km)<4?next.s:null;
+   for(const s of cache.keys())if(s!==current&&s!==ahead)discard(s);
+   prepare(current);prepare(ahead);
+   if(rendered&&rendered!==current){
+     if(current&&cache.get(current)?.bytes&&!canvas.hidden)bridge();
+     release()
    }
-   const normal=splatMath.clock(elapsed,start,end,s.seconds);
-   return s.route==='road'?normal:railTime(normal/7)
+   if(!current||failed.has(current))return false;
+   if(current===rendered)return true;
+   const data=cache.get(current)?.bytes;
+   if(!data)return false;
+   try{
+     renderer=gaussianRenderer(canvas,data);rendered=current;
+     cache.get(current).bytes=null;selected=current.index;
+     return true
+   }catch(err){failed.add(current);cache.delete(current);toast(err.message);return false}
  }
- function clear(){
-   if(renderer)renderer.dispose();
-   renderer=current=null;canvas.hidden=true;sceneId='';dirty=true
- }
+ function idle(){release();flush()}
  async function load(list){
-   const files=Array.from(list);
-   const meta=files.find(f=>f.name.endsWith('.json'));
-   if(!meta||meta.size>12000000)throw Error('请选择配套的 JSON 和 SPLAT 两个文件');
-   const spec=JSON.parse(await meta.text());
-   if(spec.version!==1)throw Error('场景版本不匹配，请使用项目中的打包工具');
-   const blob=files.find(f=>f.name===spec.file);
-   if(!blob)throw Error('缺少对应的 .splat 文件');
-   splatMath.validate(spec,blob.size);
-   const bytes=await blob.arrayBuffer();
-   clear();
-   renderer=gaussianRenderer(canvas,bytes);
-   current=spec;
-   start()
+   const id=++generation,files=Array.from(list),names=new Map(files.map(f=>[f.name,f]));
+   const metas=files.filter(f=>f.name.endsWith('.json')&&!f.name.endsWith('.camera.json'));
+   if(!metas.length||metas.length>512||names.size!==files.length||
+      metas.reduce((n,f)=>n+f.size,0)>32000000)throw Error('请选择名称唯一的配套文件，区段说明总大小不超过 32 MB');
+   const byGroup=new Map(),used=new Set();
+   for(const meta of metas){
+     if(meta.size>12000000)throw Error('单个区段说明不能超过 12 MB');
+     const spec=JSON.parse(await meta.text());
+     if(id!==generation)return;
+     const blob=names.get(spec.file);
+     if(spec.version!==1||!blob||used.has(blob))throw Error('请检查区段版本及配套的 .splat 文件');
+     splatMath.validate(spec,blob.size);used.add(blob);
+     const k=key(spec);
+     if(!byGroup.has(k))byGroup.set(k,[]);
+     byGroup.get(k).push({...spec,blob})
+   }
+   const timelines=new Map([...byGroup].map(([k,rows])=>[k,sectionTimeline(rows)]));
+   const all=[...timelines.values()].flatMap(g=>g.items);
+   all.forEach((r,i)=>{r.s.index=i});
+   clear();groups=timelines;entries=all;
+   start(0)
  }
- function start(){
-   if(!current)return;
+ function start(index=0){
+   const r=entries[index];
+   if(!r)return;
+   const current=r.s;selected=index;failed.delete(current);prepare(current);
    closeModal(false);setCar(current.route==='road'?1:0);three=true;
-   enter(current.view);t=leg*stationToChapter(current.startKm,stops);
+   enter(current.view);t=leg*stationToChapter(r.a,stops);
    calc();readIndex();play(true);syncSound()
  }
  function draw(k,spin,tilt,zoom){
-   const u=clamp((k-current.startKm)/(current.endKm-current.startKm),0,1);
-   try{renderer.draw(splatMath.pose(current,u,spin,tilt),zoom)}
-   catch(err){clear();toast(err.message)}
+   const u=clamp((k-rendered.startKm)/(rendered.endKm-rendered.startKm),0,1);
+   try{renderer.draw(splatMath.pose(rendered,u,spin,tilt),zoom)}
+   catch(err){failed.add(rendered);cache.delete(rendered);release();dirty=true;toast(err.message)}
  }
+ function one(s){return s.toClock?s:sectionTimeline([s])}
  canvas.addEventListener('webglcontextlost',()=>{clear();toast('图形资源不足，已恢复沿途风景')});
- return {active,section,load,toClock,toChapter,start,draw,clear,get info(){return current}}
+ return {active,section,load,start,draw,clear,idle,
+   toClock:(s,k)=>one(s).toClock(k),toChapter:(s,t)=>one(s).toChapter(t),
+   get entries(){return entries},get selected(){return selected},
+   get info(){return entries[selected]?.s},get cached(){return cache.size}}
 }
 
 // Small previews on devices without WebGL2. Same oriented ellipses and camera
@@ -288,4 +364,32 @@ function softwareGaussians(canvas,source){
    }
    ctx.putImageData(image,0,0)
  }}
+}
+
+// Optional loopback server. Paths come only from validated, opaque numeric IDs.
+async function serverSections(){
+ const request=async(path,signal)=>{
+   const r=await fetch('/_sections/'+path,{redirect:'error',mode:'same-origin',cache:'no-store',signal});
+   if(!r.ok)throw Error('本地模型库不可用');
+   return r
+ };
+ const manifest=await (await request('manifest')).json();
+ if(manifest.version!==1||!Array.isArray(manifest.sections)||!manifest.sections.length)throw Error('模型库为空');
+ const files=[];
+ const low=new URLSearchParams(location.search).get('quality')==='low'||!document.createElement('canvas').getContext('webgl2');
+ for(const item of manifest.sections){
+   const s=item.camera;
+   if(!/^m[0-9]+$/.test(item.id)||s.file!==item.id+'.splat')throw Error('本地清单格式错误');
+   const lods=item.levels;
+   const level=low?lods[0]:lods[lods.length-1];
+   if(!/^m[0-9]+$/.test(level.id))throw Error('模型编号无效');
+   const metadata=JSON.stringify({...s,count:level.count});
+   files.push({name:item.id+'.json',size:metadata.length,text:async()=>metadata},
+     {name:s.file,size:level.count*32,cancelable:true,arrayBuffer:async signal=>{
+       const r=await request(level.id,signal);
+       if(Number(r.headers.get('Content-Length'))!==level.count*32)throw Error('模型大小已改变');
+       return r.arrayBuffer()
+     }})
+ }
+ return files
 }
