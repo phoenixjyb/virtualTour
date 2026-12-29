@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,8 +82,12 @@ def registered_path(data, export, seconds, reverse=False):
             raise ValueError("Missing focal length or image height. Use a manual camera path.")
         fov = math.degrees(2 * math.atan(.5 * float(params["h"]) / float(fy)))
         matrix = np.eye(4)
-        matrix[:3] = np.asarray(poses[name], dtype=float).reshape(3, 4)
-        if not np.isfinite(matrix).all() or np.linalg.det(matrix[:3, :3]) < .99:
+        pose = np.asarray(poses[name], dtype=float)
+        if pose.shape == (4, 4):
+            pose = pose[:3]
+        matrix[:3] = pose.reshape(3, 4)
+        if (not np.isfinite(matrix).all() or np.linalg.det(matrix[:3, :3]) < .99 or
+                not np.allclose(matrix[:3,:3].T @ matrix[:3,:3], np.eye(3), atol=.01)):
             raise ValueError("Invalid camera matrix")
         raw.append((matrix, fov))
     # Consecutive frame names must be in capture order. Reparameterize by path length
@@ -106,11 +111,68 @@ def registered_path(data, export, seconds, reverse=False):
     return dict(camera_type="perspective", camera_path=frames, seconds=seconds)
 
 
+def masked_prepare(src, masks, data, plan):
+    # Preserve frame names for exact one-to-one masks in COLMAP and Nerfstudio.
+    images = data/"images"
+    sparse = data/"colmap"/"sparse"
+    database = data/"colmap"/"database.db"
+    if not plan:
+        files = sorted(src.glob("frame_*.png"))
+        if len(files) < 3:
+            raise ValueError("Use the ordered PNG frames from prepare_capture.py")
+        sparse.mkdir(parents=True)
+        images.mkdir()
+        (data/"masks").mkdir()
+        (data/"sfm_masks").mkdir()
+        for frame in files:
+            mask = masks/frame.name
+            shutil.copyfile(frame, images/frame.name)
+            shutil.copyfile(mask, data/"masks"/frame.name)
+            # COLMAP appends .png to the full original filename.
+            shutil.copyfile(mask, data/"sfm_masks"/(frame.name+".png"))
+    run("colmap","feature_extractor","--image_path",images,"--database_path", database,
+        "--ImageReader.single_camera","1","--ImageReader.mask_path",data/"sfm_masks",plan=plan)
+    run("colmap","sequential_matcher","--database_path",database,plan=plan)
+    run("colmap","mapper","--image_path",images,"--database_path",database,"--output_path",sparse,plan=plan)
+    run("ns-process-data","images","--data",images,"--output-dir",data,
+        "--skip-colmap","--skip-image-processing",plan=plan)
+    if not plan:
+        path = data/"transforms.json"
+        meta = read(path)
+        for row in meta["frames"]:
+            name = Path(row["file_path"]).name
+            if not (data/"masks"/name).is_file():
+                raise ValueError("No mask matched the registered frame")
+            row["mask_path"] = "masks/"+name
+        path.write_text(json.dumps(meta, allow_nan=False))
+
+
+def registration_report(data):
+    import numpy as np
+    frames = read(data/"transforms.json")["frames"]
+    images = sorted(p.name for p in (data/"images").iterdir() if p.suffix.lower() in (".jpg",".jpeg",".png"))
+    poses = {Path(f["file_path"]).name: f["transform_matrix"] for f in frames}
+    ids = [i for i, name in enumerate(images) if name in poses]
+    if len(ids) != len(frames) or len(ids)<2:
+        raise ValueError("Cannot establish a unique chronological sequence")
+    centers = np.array([poses[images[i]] for i in ids])[:, :3, 3]
+    steps = np.linalg.norm(np.diff(centers, axis=0), axis=1)
+    if not np.isfinite(steps).all() or not steps.max()>1e-7:
+        raise ValueError("No finite camera motion")
+    stats = dict(extracted=len(images), registered=len(ids), fraction=len(ids)/len(images),
+                 skipped_start=ids[0], skipped_end=len(images)-1-ids[-1],
+                 max_skipped=int(max(np.diff(ids))-1),
+                 step_ratio=float(steps.max()/np.median(steps[steps>0])))
+    (data.parent/"registration.json").write_text(json.dumps(stats, indent=2, allow_nan=False))
+    return stats
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("step", choices=["doctor", "plan", "prepare", "train", "package"])
+    parser.add_argument("step", choices=["doctor", "plan", "prepare", "train", "export", "evaluate", "package"])
     parser.add_argument("--work", type=Path, help="Private per-capture directory outside this repository")
     parser.add_argument("--capture", type=Path, help="One sequential video or a directory of ordered photos")
+    parser.add_argument("--masks", type=Path, help="Aligned PNG masks from prepare_capture.py")
     parser.add_argument("--iterations", type=int, default=30000)
     parser.add_argument("--route", choices=["rail", "road"])
     parser.add_argument("--start-km", type=float)
@@ -123,8 +185,13 @@ def main():
         return doctor()
     if not opt.work:
         parser.error("--work is required")
+    if (opt.step == "plan" or opt.step == "package") and (
+            None in (opt.route,opt.start_km,opt.end_km,opt.seconds) or
+            not 1 <= opt.seconds <= 3600 or not 1 <= opt.limit <= 1500000 or
+            not 0 <= opt.start_km < opt.end_km <= (511 if opt.route=="road" else 418.578)):
+        parser.error("Check route, captured interval, point budget and duration")
     folder = opt.work.expanduser().resolve()
-    if ROOT in (folder, *folder.parents) or (folder / ".git").exists():
+    if any(p == ROOT or (p / ".git").exists() for p in (folder, *folder.parents)):
         parser.error("Keep captures, models and logs outside the repository")
     data, output, export = folder / "data", folder / "output", folder / "export"
     plan = opt.step == "plan"
@@ -132,37 +199,47 @@ def main():
         if not opt.capture:
             parser.error("Specify one --capture")
         src = opt.capture.expanduser().resolve()
+        if ROOT in (src, *src.parents):
+            parser.error("Keep source media outside the checkout")
         if not plan and not src.exists():
             parser.error("Capture not found")
         if not plan and (folder.exists() or folder == src or src in folder.parents):
             parser.error("Use a new working directory separate from the capture")
         if not plan:
             folder.mkdir(parents=True, mode=0o700)
-        run("ns-process-data", "images" if src.is_dir() else "video", "--data", src, "--output-dir", data, plan=plan)
+        if opt.masks:
+            masked_prepare(src, opt.masks.expanduser().resolve(), data, plan)
+        else:
+            run("ns-process-data", "images" if src.is_dir() else "video", "--data", src,
+                "--output-dir", data, "--matching-method", "sequential", plan=plan)
         if not plan:
-            frames = read(data / "transforms.json")["frames"]
-            print(len(frames), "registered views. Check coverage, order and missing stretches before training.")
-            if len(frames) < 2:
-                raise ValueError("Not enough cameras to reconstruct")
+            print("Check pose continuity and end points before training:", registration_report(data))
     if plan or opt.step == "train":
         if not plan and (output.exists() or export.exists() or not (data / "transforms.json").exists()):
             parser.error("Use a prepared capture with no existing output or export")
         if opt.iterations <= 0:
             parser.error("--iterations must be positive")
+        start = time.monotonic()
+        extra = ["nerfstudio-data","--downscale-factor","1"] if opt.masks or (data/"sfm_masks").exists() else []
         run("ns-train", "splatfacto", "--data", data, "--output-dir", output,
-            "--vis", "tensorboard", "--max-num-iterations", opt.iterations, plan=plan)
+            "--vis", "tensorboard", "--max-num-iterations", opt.iterations, *extra, plan=plan)
+        if not plan:
+            (folder/"training.json").write_text(json.dumps(dict(
+                iterations=opt.iterations, seconds=round(time.monotonic()-start, 2))))
+    if plan or opt.step in ("train","export","evaluate"):
         configs = [output / "MODEL" / "config.yml"] if plan else list(output.rglob("config.yml"))
         if len(configs) != 1:
-            raise ValueError("Expected one training config. Inspect the run and use ns-export manually.")
-        for kind in ["gaussian-splat", "cameras"]:
-            run("ns-export", kind, "--load-config", configs[0], "--output-dir", export, plan=plan)
+            raise ValueError("Expected exactly one training config")
+        if opt.step != "evaluate":
+            for kind, expected in [("gaussian-splat","splat.ply"),("cameras","transforms_train.json")]:
+                if not (export/expected).exists():
+                    run("ns-export", kind, "--load-config", configs[0], "--output-dir", export, plan=plan)
+        if plan or opt.step == "evaluate":
+            metrics=folder/"evaluation.json"
+            if not plan and metrics.exists():
+                parser.error("Evaluation already exists")
+            run("ns-eval","--load-config",configs[0],"--output-path",metrics,plan=plan)
     if plan or opt.step == "package":
-        if None in (opt.route, opt.start_km, opt.end_km, opt.seconds):
-            parser.error("Pass --route, --start-km, --end-km and --seconds for the captured section")
-        if not 1 <= opt.seconds <= 3600 or not 0 <= opt.start_km < opt.end_km <= (511 if opt.route == "road" else 418.578):
-            parser.error("Check capture range and duration")
-        if not 1 <= opt.limit <= 1500000:
-            parser.error("Use 1 to 1,500,000 points")
         stem = folder / "view" / (opt.route + "_" + str(opt.limit))
         path = stem.with_suffix(".camera.json")
         if not plan:
