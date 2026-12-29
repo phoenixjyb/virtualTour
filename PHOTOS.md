@@ -15,4 +15,4 @@
 
 `dist/regions.js` 中每行依次标记铁路公里数、公路示意公里数、照片编号、取材地、地平线在照片中的相对高度、地貌类型、备用天空编号和水面方位。某条线路无此取材时用 `null`。文件名见 [SOURCES.md](SOURCES.md) 底部的铁路及公路清单，部分文件与原有相册共用。替换时同步修改 `regionCredits`、`highViews`、地平线和署名信息。运行检查可发现文件缺失、同线重复、顺序异常及洞内取材点。
 
-单个本地 3DGS 区段可直接加载，与 `hasPhotos` 设置无关。使用方法见 [CODEX_HANDOFF.md](CODEX_HANDOFF.md)。
+多组本地 3DGS 区段可同时选择加载，与 `hasPhotos` 设置无关。使用方法见 [CODEX_HANDOFF.md](CODEX_HANDOFF.md)。
