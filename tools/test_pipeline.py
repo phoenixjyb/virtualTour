@@ -30,7 +30,7 @@ def repository(root):
     git("config","user.email","test@example.invalid")
     git("commit","--allow-empty","-m","initial")
     base=git("rev-parse","HEAD")
-    (root/"README.md").write_text("intro")
+    (root/"README.md").write_text("For a private preview only: hasPhotos=true")
     git("add","README.md")
     git("commit","-m","text")
     sync.check(base)
@@ -47,6 +47,12 @@ def repository(root):
     previous=git("rev-parse","HEAD")
     (root/"README.md").write_text("gh"+"p_"+"x"*30)
     git("commit","-am","test")
+    fails(lambda:sync.check(previous))
+    previous=git("rev-parse","HEAD")
+    (root/"dist").mkdir()
+    (root/"dist"/"data.js").write_text("const hasPhotos=true;")
+    git("add","dist/data.js")
+    git("commit","-m","photo mode")
     fails(lambda:sync.check(previous))
 
 

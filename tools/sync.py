@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = "phoenixjyb/virtualTour"
 ALLOWED = re.compile(r"(?:[A-Z_]+\.md|\.gitignore|verify\.cjs|(?:dist|docs|tools|configs|\.github/workflows)/[\w./-]+\.(?:js|css|html|cjs|py|md|sh|json|yml|txt))$")
-SENSITIVE = re.compile(rb"(?i)(?:-----BEGIN [A-Z ]*PRIVATE KEY|(?:gh[pousr]_|github_pat_|glpat-)[\w-]{14,}|https?://[^\s/]+:[^\s/]+@|(?:/(?:Users|home)/)[\w.-]+/|(?:192\.168|172\.(?:1[6-9]|2\d|3[01])|10\.\d+)\.\d+\.\d+|hasPhotos\s*=\s*true|(?:token|password|api_key)\s*[:=]\s*['\"][^'\"\s]{8,})")
+SENSITIVE = re.compile(rb"(?i)(?:-----BEGIN [A-Z ]*PRIVATE KEY|(?:gh[pousr]_|github_pat_|glpat-)[\w-]{14,}|https?://[^\s/]+:[^\s/]+@|(?:/(?:Users|home)/)[\w.-]+/|(?:192\.168|172\.(?:1[6-9]|2\d|3[01])|10\.\d+)\.\d+\.\d+|(?:token|password|api_key)\s*[:=]\s*['\"][^'\"\s]{8,})")
 
 
 def git(*args, cwd=None):
@@ -35,6 +35,8 @@ def check(base, tip="HEAD"):
             blob = subprocess.check_output(["git", "show", rev+":"+path], cwd=ROOT)
             if len(blob)>500000 or b"\0" in blob or SENSITIVE.search(blob):
                 raise SystemExit("Review private or binary content: "+path)
+            if path == "dist/data.js" and not re.search(rb"\bconst\s+hasPhotos\s*=\s*false\s*;",blob):
+                raise SystemExit("Keep photo mode disabled on the public site")
             blob.decode("utf8")
     print("Checked", base, "..", tip)
 
