@@ -23,3 +23,22 @@ jobs:
       - run: python3 -m pip install numpy==2.2.6
       - run: node verify.cjs
       - run: python3 -B tools/test_splats.py
+  outdoor:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[sfm]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 -m pip install pycolmap==3.13.0 numpy==2.2.6 pillow==11.3.0
+      # Technical validation only. Palm Desert Micro by Pierre Moulon, CC BY-NC 4.0.
+      # Never upload the data, reconstructed poses or model to this repository.
+      - name: Register the 21 outdoor test views on CPU
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/openMVG/Image_datasets.git "$RUNNER_TEMP/source"
+          git -C "$RUNNER_TEMP/source" checkout 323989164b1ea003aade5bf49480630ffc64acde -- Drone/Palm_Desert_Micro LICENSE
+          python3 -B tools/sfm_check.py "$RUNNER_TEMP/source/Drone/Palm_Desert_Micro" "$RUNNER_TEMP/validation"
