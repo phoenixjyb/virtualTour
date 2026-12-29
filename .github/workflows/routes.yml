@@ -50,3 +50,8 @@ jobs:
           python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
           python3 -m pip install scikit-image==0.25.2
           python3 -B tools/fit_check.py "$RUNNER_TEMP/validation"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright-core@1.55.1
+      - run: node tools/bench_preview.cjs "$RUNNER_TEMP/validation"

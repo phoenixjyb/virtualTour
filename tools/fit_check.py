@@ -128,6 +128,15 @@ def run(work, steps):
     records = export(work/"technical.ply", xyz, params.detach())
     with (work/"technical.splat").open("xb") as stream:
         stream.write(records.tobytes())
+    # Renderer-only poses for benchmarking. Never attach a route or kilometre.
+    cameras = []
+    for im in images:
+        c = model.cameras[im.camera_id]
+        fov = math.degrees(2*math.atan(.5*c.height/c.calibration_matrix()[1, 1]))
+        matrix = im.cam_from_world().inverse().matrix().copy()
+        matrix[:, 1:3] *= -1
+        cameras.append(matrix.flatten().tolist()+[fov])
+    (work/"technical.camera.json").write_text(json.dumps(dict(frames=cameras),allow_nan=False))
     result = dict(method="CPU fixed-center isotropic", torch=str(torch.__version__),
                   width=width, height=frames[0][-1].shape[0], train=len(train), evaluation=len(test),
                   steps=steps, seconds=round(seconds, 2), initial=initial, final=final,
