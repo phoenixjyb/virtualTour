@@ -152,3 +152,73 @@ dialog{width:min(1040px,92vw);max-height:88dvh;overflow:auto;background:#112321;
 @media(max-height:560px){#boreName{top:116px;right:var(--margin);left:auto;font-size:12px}#jumpTime,#styleSwitch,#tunnelHop{height:34px;font-size:12px;padding:0 11px}}
 
 canvas.warming{background:#142a26 url(horizon.webp) center/cover!important}
+#passage,#rangeSky{position:absolute;inset:0;width:100%;height:100%}
+#passage{cursor:grab;touch-action:none}
+#passage:active{cursor:grabbing}
+#rangeSky{pointer-events:none}
+#reality em{font-style:normal;color:var(--gold);margin-left:-5px}
+#caption:has(#reality:not([hidden])){max-width:min(665px,64vw)}
+#caption #placeText{max-width:533px}
+#caption .actions{flex-wrap:wrap}
+#caption #reality{white-space:nowrap}
+@media(max-width:1080px){#reality em{display:none}}
+@media(max-width:890px){#caption:has(#reality:not([hidden])){max-width:91vw}#caption .actions button{padding:0 12px;font-size:13px}}
+@media(max-width:520px){#caption .actions button{padding:0 10px;gap:6px;font-size:13px;height:36px}#caption .actions{gap:6px}#caption .actions svg{width:16px;height:16px}#placeLine{letter-spacing:0;font-size:12px}}
+@media(max-width:380px){#caption .actions button{padding:0 8px}#caption #reality svg{display:none}}
+#inner.sources{padding:0}
+.fieldbook{display:grid;grid-template-columns:minmax(0,1.67fr) minmax(337px,1fr)}
+.fieldview{display:flex;flex-direction:column;background:#081514;min-height:0}
+#uncropped{flex:1;position:relative}
+#uncropped img,#uncropped .simthumb{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.creditBar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:16px 23px;gap:12px;font-size:13px;color:#cdd9cf}
+#fieldLink{color:var(--gold);text-decoration:none}
+#fieldLink:hover{text-decoration:underline}
+.fieldbook aside{padding:40px 28px 24px;min-width:0}
+.fieldbook .byline{font-size:13px}
+#fieldName{margin-top:12px;font-size:clamp(21px,2vw,27px);line-height:1.4}
+.fieldbook .desc{font-size:14px;line-height:1.75;color:#d4dbd6}
+#fieldList{overflow-y:auto;border-block:1px solid #ffffff25;max-height:clamp(165px,32vh,330px);position:relative;scrollbar-width:thin;scrollbar-color:#47625c transparent}
+#fieldList button{width:100%;text-align:left;justify-content:flex-start;gap:7px;padding:11px 8px;font-size:14px}
+#fieldList button:hover{background:#ffffff0a}
+#fieldList button[aria-pressed=true]{color:#ffda99;background:#f0c9891c}
+#fieldList small{color:#b9c9be;font-size:11px;letter-spacing:.25px;flex:0 0 76px}
+#fromField{height:44px;border-radius:26px;padding:0 19px;font-size:14px;margin-top:20px}
+@media(max-width:785px){.fieldbook{grid-template-columns:1fr}.fieldview{height:37dvh}.fieldbook aside{padding:18px}.fieldbook aside .desc{margin:6px 0 10px;font-size:12px}.creditBar{padding:8px 14px}#fieldList{max-height:18dvh}#fromField{margin-top:11px}#fieldName{margin-top:4px}#fieldList button{padding:8px}}
+/* Keep the horizon and the vanishing point clear of navigation. */
+.cruise #placeText {display:none}
+.cruise #caption h2{font-size:clamp(26px,2.6vw,46px);letter-spacing:.025em;line-height:1.3;margin:6px 0}
+.cruise #caption .actions{margin-top:14px}
+.cruise #placeLine{color:#ffdfaa;text-shadow:0 1px 4px #081510}
+#caption #reality:has(img){padding-left:5px}
+#reality img{width:43px;height:29px;object-fit:cover;border-radius:18px}
+#fieldList button img{height:42px;width:60px;object-fit:cover;border-radius:6px}
+#fieldList button{gap:11px;padding:8px 5px;line-height:1.4;white-space:normal}
+#fieldList button small{flex:0 0 65px;font-size:12px}
+#fieldList button span{text-align:left;flex:1}
+#tip{padding:6px 7px 5px;line-height:1.6;text-align:center;pointer-events:none;box-shadow:0 5px 18px #0004}
+#previewPhoto{display:block;width:140px;height:75px;object-fit:cover;border-radius:4px;margin-bottom:4px}
+@media(max-width:780px){
+ .cruise #caption h2{font-size:clamp(22px,5vw,30px)}
+ #reality img{width:30px;height:24px}
+ #caption #reality:has(img){padding-left:4px}
+ #caption #reality em{display:none}
+ #previewPhoto{width:116px;height:60px}
+ #fieldList button img{width:51px;height:34px}
+ .cruise #caption .actions{margin-top:8px}
+}
+@media(max-width:500px){
+ .cruise #caption .actions button{font-size:12px;letter-spacing:0}
+ .cruise #caption .actions svg{display:none}
+ .cruise #placeLine{font-size:12px;letter-spacing:0}
+}
+@media(max-height:560px){
+ .cruise #placeLine{font-size:12px;letter-spacing:0}
+ .cruise #caption h2{font-size:22px;margin:1px 0}
+ .cruise #caption .actions{margin:6px 0 0}
+ .cruise #caption .actions button{height:32px;padding:0 12px}
+ .cruise #caption{bottom:110px}
+}
+#splats{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#localControls{flex-wrap:wrap;gap:9px;margin:8px 0}
+#localControls button{font-size:14px;height:39px;padding:0 16px}
+#segmentStatus{color:#ffda99;font-size:14px}

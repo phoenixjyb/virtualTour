@@ -70,6 +70,8 @@ function setupTerrainGL(gl){
  precision highp float;
  varying vec3 color,st;
  uniform float mist,loaded;
+   uniform vec3 sceneLight;
+   uniform vec2 sceneryFade;
  uniform sampler2D atlas,shadows;
  uniform vec3 sunGrid;
  varying vec2 lightPlane;
@@ -95,7 +97,10 @@ function setupTerrainGL(gl){
    float d=mist/gl_FragCoord.w;
    float haze=1.-exp(-pow(d,1.47));
    c=mix(c,vec3(.812,.83,.79),haze);
-   gl_FragColor=vec4(c,1.);
+   // Premultiplied coverage keeps depth testing intact while distant terrain
+   // dissolves into the photographed slopes. Portals remain opaque nearby.
+   float cover=1.-smoothstep(sceneryFade.x,sceneryFade.y,1./gl_FragCoord.w);
+   gl_FragColor=vec4(min(vec3(1.),c*sceneLight)*cover,cover);
  }`));
  gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P));
  gl.useProgram(P);
@@ -110,8 +115,8 @@ function setupTerrainGL(gl){
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  gl.uniform1i(gl.getUniformLocation(P,'shadows'),1);gl.activeTexture(gl.TEXTURE0);
- const loc={};for(let k of ['eye','front','right','up','focus','mist','loaded','sunGrid'])loc[k]=gl.getUniformLocation(P,k);
- return ({eye,front,right,up,fx,fy,mist,w,h,list,edge,split,shadows})=>{
+ const loc={};for(let k of ['eye','front','right','up','focus','mist','loaded','sunGrid','sceneLight','sceneryFade'])loc[k]=gl.getUniformLocation(P,k);
+ return ({eye,front,right,up,fx,fy,mist,w,h,list,edge,split,shadows,sceneLight=[1,1,1],sceneryFade=[2600,3000]})=>{
    if(shadows){
      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sun);
      if(shadows.dirty)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,shadows.canvas);
@@ -127,6 +132,7 @@ function setupTerrainGL(gl){
    }
    gl.disable(gl.SCISSOR_TEST);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    for(let [k,v] of Object.entries({eye,front,right,up}))gl.uniform3fv(loc[k],v);
+   gl.uniform3fv(loc.sceneLight,sceneLight);gl.uniform2f(loc.sceneryFade,sceneryFade[0],sceneryFade[1]);
    gl.uniform2f(loc.focus,fx,fy);gl.uniform1f(loc.mist,mist);gl.uniform1f(loc.loaded,version);
    for(let [n,o] of list.entries()){
      if(n===edge){gl.enable(gl.SCISSOR_TEST);let cut=Math.round(w*split);gl.scissor(cut,0,w-cut,h)}
@@ -142,7 +148,7 @@ function setupTerrainCPU(ctx){
  let screen,depth;
  const coords=()=>new Float64Array(4);
  const px=coords(),py=coords(),pz=coords(),U=coords(),V=coords(),X=coords(),Y=coords(),Z=coords();
- return function draw({eye,front,right,up,fy,mist,w,h,list,edge,split,shadows}){
+ return function draw({eye,front,right,up,fy,mist,w,h,list,edge,split,shadows,sceneLight=[1,1,1],sceneryFade=[2600,3000]}){
    const mips=materialMips();
    if(!screen||screen.width!==w||screen.height!==h){screen=ctx.createImageData(w,h);depth=new Float32Array(w*h)}
    const out=new Uint32Array(screen.data.buffer);out.fill(0);depth.fill(0);
@@ -199,7 +205,12 @@ function setupTerrainCPU(ctx){
          Z[k]=dx*front[0]+dy*front[1]+dz*front[2];
          X[k]=(dx*right[0]+dz*right[2])*f;Y[k]=-(dx*up[0]+dy*up[1]+dz*up[2])*f
        }
-       if(Math.max(Z[0],Z[1],Z[2])<.18)continue;
+       const farthest=Math.max(Z[0],Z[1],Z[2]);
+       if(farthest<.18||Math.min(Z[0],Z[1],Z[2])>sceneryFade[1])continue;
+       // Reject whole triangles outside any one frustum plane before clipping.
+       const fw=w*.5*farthest,fh=h*.5*farthest;
+       if(Math.max(X[0],X[1],X[2])< -fw||Math.min(X[0],X[1],X[2])>fw||
+          Math.max(Y[0],Y[1],Y[2])< -fh||Math.min(Y[0],Y[1],Y[2])>fh)continue;
        let len=0;
        for(let k=0;k<3;k++){
          let prev=(k+2)%3,vis=Z[k]>=.18,u=l+k*9+6,p=l+prev*9+6;
@@ -214,6 +225,18 @@ function setupTerrainCPU(ctx){
        const air=1/(1+Math.max(0,d)*Math.sqrt(Math.max(0,d))*(1+d*d));
        const r=a[l+3],g=a[l+4],b=a[l+5],m=mips?a[l+8]:0;
        raster(0,1,2,r,g,b,m,air);if(len===4)raster(0,2,3,r,g,b,m,air)
+     }
+   }
+   if(sceneryFade[0]<2600){
+     const [start,stop]=sceneryFade,bytes=screen.data,limit=1/start;
+     for(let i=0;i<depth.length;i++){
+       if(depth[i]<=0)continue;
+       const j=i*4;
+       if(depth[i]<limit){
+         const k=Math.min(1,(1/depth[i]-start)/(stop-start));
+         bytes[j+3]=255*(1-k*k*(3-2*k))
+       }
+       bytes[j]*=sceneLight[0];bytes[j+1]*=sceneLight[1];bytes[j+2]*=sceneLight[2]
      }
    }
    ctx.putImageData(screen,0,0)
@@ -254,7 +277,7 @@ function createSunGrid(gl){
      for(let o of list)for(let s of o.shapes)if(s[4]>0)paint(g,s,x,z);
      lastX=x;lastZ=z;last=list[0];
    }
-   const dynamic=list.at(-1)?.shapes.some(s=>s[4]<0)&&(!isFinite(edge)||split===0);
+   const dynamic=list.some(o=>o.shapes.some(s=>s[4]<0))&&(!isFinite(edge)||split===0);
    if(!dynamic&&!refresh&&prev&&!prev.dynamic){prev.dirty=false;return prev}
    m.clearRect(0,0,d,d);m.drawImage(base,0,0);
    if(dynamic)for(let o of list)for(let s of o.shapes)if(s[4]<0)paint(m,s,x,z);

@@ -12,6 +12,43 @@ for(const [file,caption,url] of Object.values(pics).flat()){if(hasPhotos)assert(
 const modules=['stations','corridor','tunnels','roadbed'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n');
 const {railBook,railMap,stationMedia,railCorridor,stationProgress,positionAtStation,stationToChapter,osmTrack,localTrack,terrainField,tunnelState,tunnelEpisodes,boreView,laneProfile,railProfile,axisAt}=Function(data+scene+modules+';return {railBook,railMap,stationMedia,railCorridor,stationProgress,positionAtStation,stationToChapter,osmTrack,localTrack,terrainField,tunnelState,tunnelEpisodes,boreView,laneProfile,railProfile,axisAt}')();
 global.railBook=railBook;global.tunnelEpisodes=tunnelEpisodes;
+const regionalSource=['regions','passage','landscape'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n');
+const geo=Function(data+scene+modules+regionalSource+';return {mix,clamp,easeRoute,settings,waypoints,district,travelAxis,gradeAt,spanAt,trafficAt,spans,routeObjects,approachName,makePassage}')();
+Object.assign(global,geo);
+const {district,waypoints,travelAxis,gradeAt,settings}=geo;
+for (const [car,rows] of waypoints.entries()){
+  const last=car?3960:6500;
+  assert.equal(rows[0].s,0);assert.equal(rows.at(-1).s,last);
+  assert.equal(new Set(rows.map(p=>p.photo)).size,rows.length);
+  for (const [i,p] of rows.entries()){
+    assert.equal(district(car,p.s).near.key,p.key);
+    assert.equal(i,district(car,p.s).index);
+    assert.ok(p.km>=0&&p.horizon>0&&p.horizon<1&&new URL(p.url).protocol==='https:',p.key);
+    if(i){
+      const hidden=(car?tunnelEpisodes.road:tunnelEpisodes.rail).reduce((n,[a,b])=>n+Math.max(0,Math.min(p.s,b)-Math.max(a,rows[i-1].s)),0);
+      assert.ok(p.s>rows[i-1].s&&p.s-rows[i-1].s-hidden<210,p.key)
+    }
+    if(hasPhotos)assert.ok(fs.statSync('dist/'+p.photo).size>4096,p.photo);
+    const inside=(car?tunnelEpisodes.road:tunnelEpisodes.rail).some(([a,b])=>p.s>=a&&p.s<=b);
+    assert(!inside,'锚点在隧道内 '+p.name+' '+p.s)
+  }
+  for (let s=0;s<=last;s++){
+    const d=district(car,s);
+    assert.ok(d.blend>=0&&d.blend<=1&&Number.isFinite(d.trees)&&d.index>=0&&d.index<rows.length);
+    assert.ok(Math.abs(travelAxis(s+1,car)-travelAxis(s,car))<.7);
+    assert.ok(Math.abs(gradeAt(car,s+1)-gradeAt(car,s))<.16)
+  }
+  for(const [a,b] of geo.spans[car]){
+    assert(a%5===0&&b%5===0&&a<b);
+    for(const [x,y] of car?tunnelEpisodes.road:tunnelEpisodes.rail)assert(b<x||a>y);
+    if(!car)railBook.forEach((st,i)=>assert(st.historic||i*125<a-15||i*125>b+15,st.name))
+  }
+  const objects=geo.routeObjects(car);
+  assert.ok(objects.length>2500&&objects.every(p=>[p.x,p.y,p.z,p.w,p.h].every(Number.isFinite)));
+  assert.deepEqual(objects,geo.routeObjects(car))
+}
+console.log('沿线取材',waypoints.map(r=>r.length),'不同照片',new Set(settings.map(p=>p.photo)).size);
+
 const createWorld=Function(fs.readFileSync('dist/surface.js','utf8')+fs.readFileSync('dist/tunnels.js','utf8')+fs.readFileSync('dist/architecture.js','utf8')+fs.readFileSync('dist/pilot.js','utf8')+fs.readFileSync('dist/world.js','utf8')+';return createWorld')();
 global.info=info;global.devicePixelRatio=1;
 let v=0;const gl=new Proxy({getShaderParameter:()=>true,drawArrays:(a,b,c)=>{v+=c},bufferData:(target,arr)=>assert(arr.every(Number.isFinite))},{get:(t,k)=>t[k]||(()=>({}))});
@@ -93,8 +130,32 @@ for(let view of ['cab','follow','air'])for(let metres of [0,1415,1660,4900]){
  textured('epoch',{site:'shidu',view,metres,spin:.64,tilt:.33,zoom:1,split:32,route,dem:null})
 }
 for(let i=0;i<=17;i++)assert(materials.has(i),'缺少材质 '+i);
-for(let k of ['horizon','stock','valley','flora','materials','road','rail','air','car','train'])assert(fs.statSync('dist/'+k+'.webp').size>10000);
+for(let k of ['horizon','stock','valley','flora','materials','road','rail','air','car','train','hamlet','urban','outcrop','skies'])assert(fs.statSync('dist/'+k+'.webp').size>10000);
 for(let f of ['dist/index.html','dist/time.html']){
  for(let [,src] of fs.readFileSync(f,'utf8').matchAll(/(?:src|href)="([a-z0-9.-]+)"/g))assert(fs.existsSync('dist/'+src))
 }
 console.log('通过三维材质、站名牌、车体、地形、隧道和入口资源检查。');
+// Pass through the forward-projection path, including the edition without photos.
+const textures=new Set();
+let calls=0;
+global.Image=class {
+ constructor(){this.width=this.naturalWidth=1536;this.height=this.naturalHeight=1024;this.complete=true}
+ set src(url){textures.add(url);if(!hasPhotos)assert(!url.startsWith('p/'))}
+};
+const plane=new Proxy({
+  createLinearGradient:()=>shade,createRadialGradient:()=>shade,
+  getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+  measureText:text=>({width:text.length*12}),
+  drawImage:(image,...args)=>{assert(image&&args.every(Number.isFinite));calls++}
+},{get:(obj,k)=>obj[k]??((...args)=>{for(const a of args)if(typeof a==='number')assert(Number.isFinite(a),String(k))})});
+global.document={createElement:()=>({getContext:()=>plane})};
+const travel=geo.makePassage({clientWidth:600,clientHeight:380,getContext:()=>plane});
+for(const car of [0,1]){
+ const episodes=car?tunnelEpisodes.road:tunnelEpisodes.rail;
+ for(const s of [0,...waypoints[car].map(p=>p.s),...episodes.flatMap(([l,r])=>[l-40,l+.8,r-.9,r+1])]){
+   travel(car,s,tunnelState(car,false,0,s),.04,.28,1);
+ }
+}
+assert(calls>1000);
+if(hasPhotos)for(let a of settings)assert(textures.has(a.photo),a.photo);
+console.log('前视镜头取材、出入洞口和轨迹投影通过。',hasPhotos?'本地照片版':'公开版');

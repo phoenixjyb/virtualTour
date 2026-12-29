@@ -1,7 +1,7 @@
 // The original film retains its chapters. The other rail cameras have an independent, denser clock.
 const hop=7,bookLast=railBook.length-1;
 let railCursor=0,stationIndex=0,bookShown=false,bookForm={q:'',region:'全线',point:0};
-const byStation=()=>!car&&!home&&mode!=='film';
+const byStation=()=>!car&&mode!=='film';
 const railTime=pos=>pos>=bookLast?11*leg:leg*stationToChapter(positionAtStation(railBook,pos),tracks[0]);
 const railRegion=s=>s.province==='北京'?s.area:s.historic?s.area:s.province+' · '+s.area;
 function readIndex(){
