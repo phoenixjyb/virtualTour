@@ -62,3 +62,93 @@ dialog{width:min(1040px,92vw);max-height:88dvh;overflow:auto;background:#112321;
 @media(max-width:780px) and (min-height:561px){.maptools{right:16px;top:auto;bottom:calc(185px + 4.4vh);display:flex;gap:6px}#mapLabels button{font-size:13px}#mapInfo{font-size:13px}}
 @media(max-width:560px){#inset span{bottom:6px;right:6px;padding:4px}#caption{bottom:calc(185px + max(0px,env(safe-area-inset-bottom) - 18px))}}
 #bridgeFrame{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#timeEntry svg,#jumpTime svg{color:var(--gold)}
+#jumpTime{height:41px;padding:0 18px;font-size:14px}
+@media(max-width:780px){
+ #intro .actions{gap:8px}
+ #intro .actions button,#intro .actions button.primary{padding:0 12px;gap:6px;font-size:14px}
+ #intro .actions button svg{width:18px}
+ #jumpTime{padding:0 14px}
+}
+@media(max-width:395px){
+ #intro .actions button,#intro .actions button.primary{padding:0 9px;gap:5px;font-size:13px}
+ #intro .actions button svg{width:15px}
+}
+@media(max-width:340px){#intro .actions button svg{display:none}}
+#toptools #directoryBtn{width:auto;padding:0 16px;font-size:14px;border-radius:24px}
+#directoryBtn svg{width:18px;color:var(--gold)}
+#ticks .smallStop{width:5px;height:5px}#ticks .pastStop{width:9px;height:9px;background:#143731;border:2px solid #92dcd8}
+#mapLabels .railDot{height:14px;width:14px;background:transparent;padding:0;border-radius:99px}
+#mapLabels .railDot:hover{background:#ffeea980}
+#mapLabels .railLabel{font-size:13px;padding:1px 5px;line-height:1.5;letter-spacing:0}
+#mapLabels .former:not(.active){color:#8fe1de}
+.sheetHead,.railActions,.connections,#areas,.railRefs{display:flex;align-items:center}
+.sheetHead,.connections{justify-content:space-between}
+.sheetHead{padding-right:47px}
+.sheetHead h2{margin:2px 0}
+.sheetHead p,.railFoot{color:#c9d7ce;font-size:14px}
+#findStation{background:#091c1caa;border:1px solid #ffffff42;padding:10px 18px;width:min(33vw,330px);border-radius:32px;min-width:0;font-size:15px;color:#fff}
+#findStation::placeholder{color:#b2c4bd}
+#areas{margin:19px 0 14px;gap:10px}
+#areas button{padding:5px 17px;color:#ceddd5;background:#213a36;border-radius:26px;font-size:14px}
+#areas button[aria-pressed=true]{background:#f6ce87;color:#112722}
+#directory{display:grid;grid-template-columns:38% 1fr;gap:24px;height:min(52vh,520px)}
+#railList,#railPanel{min-height:0;position:relative;overflow:auto;scrollbar-width:thin;scrollbar-color:#54766b transparent}
+#railList{padding-right:10px}
+#railList button{width:100%;display:grid;grid-template-columns:32px 1fr auto;text-align:left;padding:11px 14px 11px 6px;border-bottom:1px solid #f2fff513;line-height:1.55;border-radius:7px;gap:7px}
+#railList button span:first-child{font:13px ui-monospace,monospace;text-align:center;color:#b8c7c0}
+#railList .located span:first-child{color:var(--gold);font-weight:bold}
+#railList .retired span{color:#8bdfdb}
+#railList button.selected{background:#2c4940;color:var(--gold)}
+#railList small{display:block;color:#c7d6d0;font-size:12px;white-space:normal}
+#railList em{font:13px ui-monospace,monospace;color:#d4e1dc}
+#railPanel{border:1px solid #ffffff20;border-radius:15px;background:linear-gradient(150deg,#23433b,#142c29)}
+.railPhoto{height:clamp(125px,20vh,205px);position:relative}
+.railPhoto img{width:100%;height:100%;object-fit:cover;object-position:50% 43%}
+.railPhoto img[src$="station45.jpg"]{object-position:50% 16%}
+.railPhoto a{font-size:12px;color:#fff;position:absolute;right:10px;bottom:7px;background:#071b1aca;border-radius:12px;text-decoration:none;padding:2px 8px}
+.railContent{padding:clamp(16px,2.3vw,30px)}
+.railContent h3{font:600 32px var(--serif);margin:9px 0}
+.railContent .coord{font-size:14px;color:#bdd0c9}
+.railContent .alias{font-size:14px;color:var(--gold);margin-top:10px}
+.railContent .shortHistory{margin:15px 0;line-height:1.9;font-size:15px}
+.connections{font-size:14px;border-top:1px solid #ffffff28;padding-top:12px;color:#dbe7df}
+.railActions{flex-wrap:wrap;gap:8px;margin-top:18px}
+.railActions button{padding:0 14px;height:39px;font-size:14px;border-radius:24px}
+.railActions svg{width:17px}
+.railFoot{margin-top:17px;font-size:13px}
+.railRefs{gap:6px 16px;flex-wrap:wrap;margin-top:8px}
+.railRefs a,.railContent .external{font-size:13px}
+.railContent .external{display:inline-block;margin-top:12px}
+@media(max-width:940px) and (min-width:781px){
+ #toptools #directoryBtn{width:42px;padding:0}#directoryBtn span{display:none}
+}
+@media(max-width:780px){
+ #toptools #directoryBtn{padding:0 11px;height:36px}
+ #directoryBtn svg{display:none}
+ .sheetHead{align-items:flex-start;flex-direction:column;gap:10px;padding:0}
+ .sheetHead h2{font-size:25px}.sheetHead .byline{display:none}
+ #findStation{width:100%;padding:7px 14px;font-size:16px}
+ #areas{gap:5px;margin:11px 0;font-size:12px}
+ #areas button{padding:5px 10px;font-size:13px}
+ #directory{height:auto;display:flex;flex-direction:column;gap:12px}
+ #railList{height:23vh;padding:0}
+ #railList button{padding:8px 10px 8px 0;grid-template-columns:27px 1fr auto;font-size:15px}
+ #railPanel{height:auto;overflow:visible}
+ .railContent h3{font-size:24px}
+ .railContent .shortHistory{font-size:14px;line-height:1.65;margin:9px 0}
+ .railPhoto{height:117px}
+ .railActions{gap:7px;margin-top:12px}
+ .railActions button{font-size:13px;padding:0 10px;height:36px}
+ #mapLabels .railLabel{font-size:12px}
+}
+@media(max-width:430px){#brand{font-size:18px;gap:6px;letter-spacing:1px}#brand .logo{width:32px}#toptools #directoryBtn{font-size:13px;padding:0 9px}#areas button{padding:4px 8px;font-size:12px}}
+@media(max-width:365px){#toptools #directoryBtn{width:33px}#directoryBtn svg{display:block}#directoryBtn span{display:none}#areas{flex-wrap:wrap}}
+@media(max-height:560px) and (max-width:900px){#toptools #directoryBtn{width:31px;height:31px;padding:0}#directoryBtn span{display:none}#directoryBtn svg{display:block}}
+#tunnelHop{font-size:14px;padding:0 17px;height:41px}
+#boreName{position:absolute;top:18.5%;left:var(--margin);color:#ffe0a8;font-size:14px;letter-spacing:1px;padding:7px 15px;pointer-events:none}
+.quiet #boreName{display:none}
+@media(max-width:780px){#boreName{top:calc(140px + 16vw);right:4.5vw;left:auto;font-size:12px;max-width:52vw;text-align:center;padding:6px 11px}#switches{gap:6px}#tunnelHop{height:36px}body:not(.home) #inset{width:137px}#boreName{top:234px}}
+@media(max-height:560px){#boreName{top:116px;right:var(--margin);left:auto;font-size:12px}#jumpTime,#styleSwitch,#tunnelHop{height:34px;font-size:12px;padding:0 11px}}
+
+canvas.warming{background:#142a26 url(horizon.webp) center/cover!important}

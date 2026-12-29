@@ -30,9 +30,10 @@ const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function toast(s){$('toast').hidden=false;$('toast').textContent=s;clearTimeout(toastId);toastId=setTimeout(()=>$('toast').hidden=true,2600)}
 function localKm(k){return (car?'约 ':'')+(k===len?k:k.toFixed(1).replace(/\.0$/,''))+' 公里'}
 function updateNav(){
+ bookShown=false;$('directoryBtn').hidden=!!car;
  $('rail').classList.toggle('active',!car);$('road').classList.toggle('active',!!car);
  $('rail').setAttribute('aria-pressed',!car);$('road').setAttribute('aria-pressed',!!car);
- $('kicker').textContent=car?'京原公路  ·  约 511 公里':'京原铁路  ·  全长 418.64 公里';
+ $('kicker').textContent=car?'京原公路  ·  约 511 公里':'京原铁路  ·  50 站  ·  全长 418.64 公里';
  $('cover').style.backgroundImage='url('+(car?'road':'rail')+'.webp)';
  $('lead').textContent=car?'沿着 108 国道翻越太行，从京西山谷驶向晋北。':'从永定河畔出发，穿越太行山，走进滹沱河谷。';
  $('scrub').max=leg*11;$('ticks').innerHTML='';$('names').innerHTML='';
@@ -58,7 +59,7 @@ function bridge(){
 }
 function enter(v){if(three&&(v!==mode))bridge();home=false;mode=v;body.classList.remove('home');resetView();sceneId='';if(v==='map'){mapScale=1;moveX=moveY=0;lastMap=''}}
 function go(i){if(home)enter('film');t=clamp(i,0,11)*leg;resetView();sceneId='';dirty=true}
-function play(value){if(home)enter('film');if(value&&t>=duration)t=0;playing=value;dirty=true;syncSound()}
+function play(value){if(home)enter('film');if(value&&t>=(byStation()?11*leg:duration))t=0;playing=value;dirty=true;syncSound()}
 function toggle(){play(!playing)}
 function changeView(v){let initial=home;enter(v);if(initial&&v!=='map')play(true);dirty=true}
 function calc(){
@@ -66,6 +67,16 @@ function calc(){
  instant=active+(active===11?0:f);km=mix(stops[active][0],stops[Math.min(11,active+1)][0],f);
 }
 
+function seekTunnel(carMode=car,first=false){
+   if(car!==carMode)setCar(carMode);
+   if(home||mode==='film'||mode==='map')enter('ride');
+   calc();readIndex();let z=car?instant*360:railCursor*125,sections=car?tunnelEpisodes.road:tunnelEpisodes.rail;
+   const [a]=first?sections[0]:(sections.find(([start])=>start>z+(car?72:57))||sections[0]);
+   t=car?(a-66)/22.5:railTime((a-50)/125);
+   if(mode==='fly')three=true;
+   resetView();sceneId='';play(true)
+}
+$('tunnelHop').onclick=()=>seekTunnel();
 let lastTitle='',lastFrame='',warm=0;
 const preload=new Map();
 function prepare(src){
@@ -80,8 +91,10 @@ function setGrade(){
 function areaOf(i){return i===0?0:i<4?1:i<8?2:3}
 function thumb(k,i){return hasPhotos?'<img src="'+pics[k][0][0]+'" alt="">':'<div class="simthumb" style="background-image:url(air.webp);background-position:'+(areaOf(i)%2*100)+'% '+(areaOf(i)>1?100:0)+'%">模拟</div>'}
 function render(stamp){
- calc();let map=mode==='map',live=(mode==='ride'||mode==='fly')&&three&&!home;
- let i=active,[m,key,station,side]=stops[i],next=stops[Math.min(11,i+1)][2],end=t>=duration;
+ calc();readIndex();
+ if(byStation()!==bookShown){if(byStation())stationNav();else updateNav()}
+ let map=mode==='map',live=(mode==='ride'||mode==='fly')&&three&&!home;
+ let i=active,[m,key,station,side]=stops[i],next=stops[Math.min(11,i+1)][2],end=byStation()?stationIndex===bookLast:t>=duration;
  let cell=areaOf(i);
  let isPOI=mode==='film'&&(phase<9||i===11||end),key2=side&&phase>=4.5?side:key;
  let usePhoto=isPOI&&hasPhotos;let scene=home?'home':map?'map':live?'3d':usePhoto?'photo':'clip';
@@ -90,7 +103,7 @@ function render(stamp){
  let no=phase>=4.5&&!side&&isPOI?(['yun','wu','ling'].includes(key)?2:1):0;
  if(!hasPhotos&&mode==='film'&&isPOI)sky=!sky;let src=usePhoto?pics[key2][no][0]:(sky?'air.webp':car?'car.webp':'train.webp');
  if(usePhoto&&i===11)src=pics.end[phase>=4.5?0:1][0];
-  let id=[scene,mode,i,key2,sky,car,playing,end,src].join('-');
+  let id=[scene,mode,i,key2,sky,car,playing,end,src,byStation()?stationIndex:-1].join('-');
  if(id!==sceneId){
  sceneId=id;
  if(!map&&!live){
@@ -100,30 +113,53 @@ function render(stamp){
  prepare(pics[key][0][0]);prepare(pics[key][1][0]);if(pics[key][2])prepare(pics[key][2][0]);if(side)prepare(pics[side][0][0])
  }
  }
- $('grade').hidden=map||home;
+ $('grade').hidden=map||home;$('tunnelHop').hidden=mode==='film';
  $('intro').hidden=!home;$('atlas').hidden=!map;$('caption').hidden=home||map;$('inset').hidden=map;$('switches').hidden=home||map;
- $('styleSwitch').hidden=mode==='film';$('styleSwitch').textContent=live?'切换写实镜头':'切换三维行进';
+ $('jumpTime').hidden=!['dait','shidu','start'].includes(key);$('styleSwitch').hidden=mode==='film';$('styleSwitch').textContent=live?'切换写实镜头':'切换三维行进';
  $('images').hidden=map||live;$('world').hidden=!live;$('cover').hidden=!home;$('photo').hidden=home||live||map;
  $('play').innerHTML=icon(end?'replay':playing?'pause':'play');$('play').title=end?'重新播放':playing?'暂停':'播放';$('play').setAttribute('aria-label',$('play').title);
  $('prev').disabled=t===0;$('next').disabled=active===11;
  all('#views button').forEach(b=>{b.classList.toggle('active',b.dataset.view===mode);b.setAttribute('aria-pressed',b.dataset.view===mode)});
- let last=0;all('#names button').forEach(b=>{if(+b.dataset.step<=i)last=+b.dataset.step;b.classList.remove('active')});document.querySelector('[data-step="'+last+'"]').classList.add('active');
+ let last=0;all('#names button').forEach(b=>{if(+b.dataset.step<=(byStation()?stationIndex:i))last=+b.dataset.step;b.classList.remove('active')});document.querySelector('[data-step="'+last+'"]').classList.add('active');
  $('placeTitle').textContent=end?'抵达原平':isPOI?info[key2][0]:i===11?'原平':station+' · '+next;
  $('placeText').textContent=isPOI?info[key2][3]:i===11?'旅程到达山西原平。':live?'拖动画面调整视角，滚轮缩放。':'';
+ const kind=live?'三维示意':mode==='fly'?'模拟俯瞰':'模拟前视';
+ if(byStation())railCaption(railBook[stationIndex],railBook[stationIndex+1],kind);
  let desc=$('placeTitle').textContent;
  if(desc!==lastTitle){lastTitle=desc;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('caption').animate([{opacity:.15,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:520,easing:'ease-out'})}
- $('detail').innerHTML=icon('pic')+(isPOI?(hasPhotos?'实景与介绍':'看点介绍'):info[key][0]);
+ if(!byStation())$('detail').innerHTML=icon('pic')+(isPOI?(hasPhotos?'实景与介绍':'看点介绍'):info[key][0]);
  $('compare').textContent=other?'隐藏对照线路':'对照'+(car?'京原铁路':'京原公路');
  }
+ if(byStation()){
+ $('scrub').value=railCursor;$('done').style.width=railCursor/bookLast*100+'%';
+ $('clock').innerHTML=time(railCursor*hop)+'<span>/ '+time(bookLast*hop)+'</span>';
+ all('#ticks b').forEach((b,j)=>b.classList.toggle('passed',j<=stationIndex));
+ $('next').disabled=stationIndex===bookLast;
+ }else{
  $('scrub').value=Math.min(t,leg*11);$('done').style.width=instant/11*100+'%';
  if(t>=leg*11)$('done').style.width='100%';
  $('clock').innerHTML=time(t)+'<span>/ '+time(duration)+'</span>';
  all('#ticks b').forEach((b,j)=>b.classList.toggle('passed',j<=active));
- if(scene!=='clip')$('motion').hidden=true;
- if(map){$('mapInfo').textContent=station+' · '+localKm(km)+(other?'　金色为当前线路，蓝色为对照线路':'');mapPaint($('map'),true,km,car,stops,i);return}
+ }if(scene!=='clip')$('motion').hidden=true;
+ const distance3=car?instant*360:railCursor*125;
+ const bore=home||map||isPOI||sky&&!live?null:tunnelState(car,mode==='film',t,distance3);
+ $('boreName').hidden=!bore;
+ if(bore)$('boreName').textContent=bore.title+' · '+bore.status+' · 示意';
+ if(amp&&enabled){
+   let f=bore?bore.level:0;
+   rumble.frequency.setTargetAtTime((car?720:350)+f*820,audioCtx.currentTime,.22);
+   motor.frequency.setTargetAtTime((car?65:44)+f*7,audioCtx.currentTime,.18)
+ }
+ if(live&&mode==='ride'&&bore)$('world').style.filter='brightness('+(1-.42*bore.level)+')';
+ else $('world').style.filter='';
+ if(map){$('mapInfo').textContent=station+' · '+localKm(km)+(other?'　金色为当前线路，蓝色为对照线路':'');if(!car)currentStationMap();mapPaint($('map'),true,km,car,stops,car?i:stationIndex);return}
  if(!home){
- setGrade();$('placeLine').textContent=(isPOI?info[key2][1]+'  ·  '+info[key2][2]+(hasPhotos?'  ·  实拍':'  ·  模拟'):live?'三维模拟  ·  '+(mode==='fly'?'空中俯瞰':car?'公路前视':'列车前视'):'写实模拟  ·  '+(sky?'空中俯瞰':car?'公路前视':'列车前视'))+'  /  '+localKm(km);
- if(live){world??=createWorld($('world'));world(mode,instant*360,car,stops,rotate,tilt,zoom)}
+ setGrade();
+ if(byStation()){
+   let s=railBook[stationIndex],kind=live?'三维示意':mode==='fly'?'模拟俯瞰':'模拟前视';
+   $('placeLine').textContent=kind+'  /  '+(s.historic?'历史乘降所 · '+s.rank:'第 '+s.no+' / 50 站 · '+s.area)+'  /  '+(s.historic?'区间示意':localKm(Math.min(km,418.578)));
+ }else $('placeLine').textContent=(isPOI?info[key2][1]+'  ·  '+info[key2][2]+(hasPhotos?'  ·  实拍':'  ·  模拟'):live?'三维模拟  ·  '+(mode==='fly'?'空中俯瞰':car?'公路前视':'列车前视'):'写实模拟  ·  '+(sky?'空中俯瞰':car?'公路前视':'列车前视'))+'  /  '+localKm(km);
+ if(live){world??=createWorld($('world'));world(mode,distance3,car,stops,rotate,tilt,zoom,playing)}
  else{
  cinema??=makeCinema($('photo'));
  const from=[0,16,64,128][cell],to=[16,64,128,184][cell];
@@ -132,7 +168,7 @@ function render(stamp){
  const frameId=src+'-'+(usePhoto?-1:cell);
  if(lastFrame!==frameId){lastFrame=frameId;lastStart=stamp}
  const transit=clamp((stamp-lastStart)/1050,0,1);
- const ready=cinema(src,usePhoto?-1:cell,p,key2,rotate*.05,(tilt-.28)*.17,zoom,stamp);
+ const ready=cinema(src,usePhoto?-1:cell,p,key2,rotate*.05,(tilt-.28)*.17,zoom,stamp,byStation()?railCursor*hop:t,bore);
  const fade=transit*transit*(3-2*transit)*(mode==='film'?clamp((16-phase)/.86,0,1):1);
  if(ready)motionLayer($('motion'),scene,sky,car,cell,t,p,fade,zoom,rotate,tilt);if(!ready||transit<1)dirty=true;
  }
@@ -142,7 +178,12 @@ function render(stamp){
 let lastTime=0;
 function frame(now){
  let dt=Math.min(.22,(now-lastTime)*.001);lastTime=now;
- if(playing&&!document.hidden){t+=speed*dt;if(t>=duration){t=duration;play(false);body.classList.remove('quiet')}}
+ if(playing&&!document.hidden&&!(three&&(mode==='ride'||mode==='fly')&&!landscapes.low&&!landscapes.version)){if(byStation()){
+    calc();readIndex();
+    let pos=Math.min(bookLast,railCursor+speed*dt/hop);t=railTime(pos);
+    if(pos>=bookLast){play(false);body.classList.remove('quiet')}
+ }else t+=speed*dt;
+ if(t>=duration){t=duration;play(false);body.classList.remove('quiet')}}
  if((playing||dirty||now-lastStart<1100)&&now-lastDraw>14){lastDraw=now;dirty=false;render(now)}
  if(showModel&&modelWorld&&$('modal').open){if(auto)az+=dt*.23;modelWorld(modelKey,0,0,[],az,alt,distance)}
  requestAnimationFrame(frame)
@@ -158,7 +199,7 @@ function list(){
 let savedModel;
 function details(i,k){
  let [title,region,kind,desc,model]=info[k],stop=stops[i],extra=stop[3]&&k!==stop[3]?stop[3]:null;
- modal('<div id="media"><img id="shot" alt="'+title+'"><div class="modelBtns" hidden id="modelBtns"><button id="away" class="glass">缩小</button><button id="spin" class="glass">暂停旋转</button><button id="near" class="glass">放大</button></div></div><div class="panel"><div class="byline">'+region+' · '+kind+'</div><h2>'+title+'</h2><div class="byline">'+'主线节点 · '+stop[2]+' · '+localKm(stop[0])+'</div><p class="desc">'+desc+'</p><div id="thumbs">'+pics[k].map(([img],j)=>'<button aria-label="实拍照片 '+(j+1)+'"><img src="'+img+'" alt=""></button>').join('')+'</div><a id="credit" rel="noopener noreferrer" target="_blank"></a><div class="actions">'+(model?'<button class="glass" id="modelBtn">'+icon('cube')+'三维结构</button>':'')+'<button id="depart" class="primary">'+icon('play')+'从这里出发</button></div><p id="structure" class="desc" hidden>示意复原 · '+model+'。拖动旋转，滚轮缩放。</p><div class="actions"><button id="backList" class="glass">全部看点</button>'+(extra?'<button id="extra" class="glass">支线 · '+info[extra][0]+'</button>':'')+'</div></div>',true);
+ modal('<div id="media"><img id="shot" alt="'+title+'"><div class="modelBtns" hidden id="modelBtns"><button id="away" class="glass">缩小</button><button id="spin" class="glass">暂停旋转</button><button id="near" class="glass">放大</button></div></div><div class="panel"><div class="byline">'+region+' · '+kind+'</div><h2>'+title+'</h2><div class="byline">'+'主线节点 · '+stop[2]+' · '+localKm(stop[0])+'</div><p class="desc">'+desc+'</p><div id="thumbs">'+(hasPhotos?pics[k]:[]).map(([img],j)=>'<button aria-label="实拍照片 '+(j+1)+'"><img src="'+img+'" alt=""></button>').join('')+'</div><a id="credit" rel="noopener noreferrer" target="_blank"></a><div class="actions">'+(model?'<button class="glass" id="modelBtn">'+icon('cube')+'三维结构</button>':'')+'<button id="depart" class="primary">'+icon('play')+'从这里出发</button></div><p id="structure" class="desc" hidden>示意复原 · '+model+'。拖动旋转，滚轮缩放。</p><div class="actions"><button id="backList" class="glass">全部看点</button>'+(extra?'<button id="extra" class="glass">支线 · '+info[extra][0]+'</button>':'')+'</div></div>',true);
  if(!hasPhotos){
  $('shot').remove();$('thumbs').replaceChildren();
  const media=document.createElement('div');media.id='shot';media.className='publicScene';
@@ -173,6 +214,10 @@ function details(i,k){
  $('media').prepend(savedModel);savedModel.hidden=false;showModel=true;modelKey=k;az=.46;alt=.29;distance=k==='guo'?.92:1;auto=true;$('shot').hidden=$('credit').hidden=true;$('structure').hidden=$('modelBtns').hidden=false;$('modelBtn').innerHTML=icon('pic')+(hasPhotos?'返回实拍':'返回介绍');$('spin').textContent='暂停旋转';
  $('away').onclick=()=>distance=clamp(distance*1.16,.54,1.8);$('near').onclick=()=>distance=clamp(distance*.86,.54,1.8);$('spin').onclick=()=>{auto=!auto;$('spin').textContent=auto?'暂停旋转':'自动旋转'}
  };
+ if(['dait','shidu','start'].includes(k)){
+  let bt=document.createElement('button');bt.className='glass';bt.innerHTML=$('timeEntry').innerHTML;
+  bt.onclick=()=>timeEntry(k);$('backList').parentNode.prepend(bt)
+ }
  $('backList').onclick=list;if(extra)$('extra').onclick=()=>details(i,extra);
  if(!hasPhotos&&model)$('modelBtn').click();
  $('depart').onclick=()=>{closeModal(false);enter('film');go(i);if(k===stop[3])t+=4.51;play(true)}
@@ -180,10 +225,10 @@ function details(i,k){
 function about(){
  modal(`<div class="aboutText"><h2>关于京原漫游</h2>
  <h3>两条路，同一个终点</h3><p class="desc">京原铁路从石景山南站到原平站，全长 418.64 公里。京原公路以石景山衙门口为起点，按历史京原公路约 511 公里的口径，沿 108 国道走廊展开。线路切换会保留相应章节的进度。两条路线在京西分开，到涞源附近重新靠拢。</p>
- <h3>怎么看这趟旅程</h3><p class="desc">${hasPhotos?'电影漫游将景点实拍与写实模拟镜头交替呈现。':'公开版配图为写实模拟，景点详情内可访问实拍来源。'}点击“第一视角”或“空中俯瞰”切换写实画面。点击“切换三维行进”可进入连续三维动画，拖动改变观察方向。全程约三分钟，按空格播放或暂停，左右键跳站，按 H 隐藏或显示界面。</p>
- <h3>影像和地图</h3><p class="desc">${hasPhotos?'景点详情里的实拍照片标有来源，可点开查看原文。实拍镜头采用估算景深呈现轻微视差。':''}片头和写实过场由人工智能生成，三维行进和建筑模型为手工建模示意，未使用沿线实测扫描或连续行车录像。环境声为合成音效。</p>
+ <h3>怎么看这趟旅程</h3><p class="desc">${hasPhotos?'电影漫游将景点实拍与写实模拟镜头交替呈现。':'公开版配图为写实模拟，景点详情内可访问实拍来源。'}点击“第一视角”或“空中俯瞰”切换写实画面。点击“切换三维行进”可进入连续三维动画，拖动改变观察方向。电影版约三分钟，铁路第一视角和俯瞰版按全站序行进，每区间七秒。右上角“全线车站”可搜索旧称、历史乘降所并跳转。按空格播放或暂停，左右键跳站，按 H 隐藏或显示界面。</p>
+ <h3>影像和地图</h3><p class="desc">${hasPhotos?'景点详情里的实拍照片标有来源，可点开查看原文。实拍镜头采用估算景深呈现轻微视差。':''}片头和写实过场由人工智能生成，三维行进采用程序地形、生成的材质和车辆模型，地标另有结构示意。未使用沿线实测扫描或连续行车录像。环境声为合成音效。</p>
  <p class="desc">地图以车站坐标和道路途经地为锚点，连接线、山地晕渲和公路分段里程为示意。公里数代表主线进度，未计入景区接驳和支线距离。线路节点不代表实际车次停站。请勿用于行车导航。</p>
- <h3>沿途影像原片</h3><p class="desc">以下链接会在新窗口打开原作者的行车记录，拍摄日期和方向与本次漫游可能不同。</p><a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/BV1cY4y1X7wi/">铁路实录 · 北京西与涞源往返</a>　<a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/BV1zN4y1q7Y5/">公路实录 · 晋冀界至涞源湖</a>
+ <h3>穿越山体</h3><p class="desc">第一视角或俯瞰时点“下一隧道”，即可跳到接近洞口的镜头。俯瞰会进入三维动画。隧道数量、洞长、断面、照明与洞口位置经过艺术与时间压缩，场景仅表达穿山过程。铁路参考<a target="_blank" rel="noreferrer" href="https://www.tdbzy.com/index.php?a=index&aid=495094&c=View&m=home">铁道兵建设回忆</a>和<a target="_blank" rel="noreferrer" href="https://zh.wikipedia.org/wiki/京原铁路">京原线资料</a>。</p><h3>沿途影像原片</h3><p class="desc">以下链接会在新窗口打开原作者的行车记录，拍摄日期和方向与本次漫游可能不同。</p><a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/BV1cY4y1X7wi/">铁路实录 · 北京西与涞源往返</a>　<a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/BV1zN4y1q7Y5/">公路实录 · 晋冀界至涞源湖</a>
  <h3>线路与文物资料</h3><p class="desc"><a target="_blank" rel="noreferrer" href="https://zh.wikipedia.org/wiki/京原铁路车站列表">京原铁路车站列表</a>　<a target="_blank" rel="noreferrer" href="https://baike.baidu.com/item/京原公路/16828409">京原公路</a>　<a target="_blank" rel="noreferrer" href="https://jtgl.beijing.gov.cn/jgj/jgxx/94246/mtlj/127235/index.html">北京交管局</a>　<a target="_blank" rel="noreferrer" href="https://www.xzrbw.com/info/3078/365525.htm">边靖楼</a>　<a target="_blank" rel="noreferrer" href="https://www.sxwhzyw.cn/pd512393558.html">普济桥</a>　<a target="_blank" rel="noreferrer" href="https://zhuanti.mct.gov.cn/xcss2024_xcygj/shanxi/detail/7212.html">乐游原平</a></p></div>`)
 }
 let audioCtx,amp,motor,rumble,clack,timer,enabled=false;
@@ -207,20 +252,57 @@ $('compare').onclick=()=>{other=!other;sceneId='';dirty=true};
 $('rail').onclick=()=>{setCar(0);syncSound()};$('road').onclick=()=>{setCar(1);syncSound()};
 $('inset').onclick=()=>changeView('map');$('about').onclick=about;$('close').onclick=()=>closeModal();$('modal').oncancel=e=>{e.preventDefault();closeModal()};
 $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
-$('places').onclick=$('more').onclick=list;$('detail').onclick=()=>details(active,stops[active][3]&&phase>=4.5&&phase<9&&mode==='film'?stops[active][3]:stops[active][1]);
+$('directoryBtn').onclick=()=>stationSheet();$('places').onclick=$('more').onclick=list;$('detail').onclick=()=>byStation()?stationSheet():details(active,stops[active][3]&&phase>=4.5&&phase<9&&mode==='film'?stops[active][3]:stops[active][1]);
 $('styleSwitch').onclick=()=>{bridge();three=!three;resetView()};$('play').onclick=toggle;$('begin').onclick=()=>play(true);
 $('brand').onclick=()=>{playing=false;syncSound();t=0;home=true;body.className='home';mode='film';sceneId='';dirty=true};
 $('sound').onclick=sound;$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('此浏览器不支持网页全屏，可使用浏览器的全屏功能。')}};
 $('clean').onclick=$('restore').onclick=()=>{body.classList.toggle('quiet');dirty=true};
-$('prev').onclick=()=>go(active-1);$('next').onclick=()=>go(active+1);
+$('prev').onclick=()=>railStep(-1);$('next').onclick=()=>railStep(1);
 $('speed').onclick=()=>{speed=({1:1.5,1.5:2,2:.5,.5:1})[speed];$('speed').textContent=speed+'×'};
 all('#views button').forEach(b=>b.onclick=()=>changeView(b.dataset.view));
-$('scrub').oninput=e=>{if(home)enter('film');t=+e.target.value;dirty=true};
-$('scrub').onpointermove=e=>{let box=e.currentTarget.getBoundingClientRect(),u=clamp((e.clientX-box.left)/box.width,0,1),x=Math.min(11,Math.floor(u*11+.001));$('tip').textContent=stops[x][2]+' · '+time(u*11*leg);$('tip').hidden=false;$('tip').style.left=clamp(u*100,12,88)+'%'};
+$('scrub').oninput=e=>{if(home)enter('film');t=byStation()?railTime(+e.target.value):+e.target.value;dirty=true};
+$('scrub').onpointermove=e=>{let box=e.currentTarget.getBoundingClientRect(),u=clamp((e.clientX-box.left)/box.width,0,1),x=Math.min(11,Math.floor(u*11+.001));$('tip').textContent=byStation()?railBook[Math.round(u*bookLast)].name+' · '+time(u*bookLast*hop):stops[x][2]+' · '+time(u*11*leg);$('tip').hidden=false;$('tip').style.left=clamp(u*100,12,88)+'%'};
 $('scrub').onpointerleave=$('scrub').onpointerup=()=>$('tip').hidden=true;
 window.addEventListener('keydown',e=>{if($('modal').open)return;
  if(e.code==='Space'&&!home){e.preventDefault();toggle()}
- if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();go(active+(e.code==='ArrowLeft'?-1:1))}
+ if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();railStep(e.code==='ArrowLeft'?-1:1)}
  if(e.code==='KeyH'&&!home&&mode!=='map')$('clean').click();if(e.code==='Escape')body.classList.remove('quiet')});
 window.onresize=()=>{dirty=true;lastMap=''};document.onvisibilitychange=()=>{lastTime=performance.now();syncSound()};
-updateNav();requestAnimationFrame(frame);
+function timeEntry(key,metres=0){
+ const resume=[car,home?'home':mode,t,+three,speed].join(',');
+ const view=key==='shidu'&&mode==='ride'?'cab':key==='shidu'&&mode==='fly'?'air':hasPhotos?'image':key==='shidu'?'follow':'orbit';
+ location.href='time.html?r='+encodeURIComponent(resume)+'&m='+Math.round(metres)+'#'+key+'-'+view
+}
+$('timeEntry').onclick=()=>timeEntry('dait');
+$('jumpTime').onclick=()=>{
+ let no=railBook[stationIndex].no;
+ if(byStation()&&(no===10||no===11))timeEntry('shidu',clamp((km-73.307)*1000,0,5064));
+ else timeEntry(stops[active][1])
+};
+updateNav();
+let direct=new URLSearchParams(location.search),resume=direct.get('resume');
+if(resume){
+ const [route,v,at,live,rate]=resume.split(',');
+ if(route==='1')setCar(1);
+ if(['film','ride','map','fly'].includes(v)&&Number.isFinite(+at)){
+   enter(v);t=clamp(+at,0,duration);three=live==='1';
+   if([.5,1,1.5,2].includes(+rate)){speed=+rate;$('speed').textContent=speed+'×'}
+ }
+ history.replaceState(null,'',location.pathname)
+}
+// Direct camera links start on an open stretch before the next portal.
+let trip=direct.get('journey'),tunnelParam=direct.get('tunnel');
+if(['rail','road'].includes(trip)){
+  setCar(trip==='road'?1:0);
+  enter(direct.get('view')==='fly'?'fly':'ride');three=true;
+  t=car?38.7:53.6;
+  if(direct.get('autoplay')!=='0')play(true)
+}
+if(direct.get('three')==='1')three=true;
+if(["rail","road"].includes(tunnelParam))seekTunnel(tunnelParam==="road"?1:0,true);
+if(direct.has('stations')){
+ const n=railBook.findIndex(s=>s.name===direct.get('stations')||s.former.includes(direct.get('stations')));
+ stationSheet(Math.max(0,n))
+}
+requestAnimationFrame(frame);
+window.addEventListener('sceneReady',()=>{dirty=true});

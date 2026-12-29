@@ -101,3 +101,41 @@
 - [p/qif1.jpg](https://gs.ctrip.com/html5/you/sight/laiyuan2549/140319.html) 涞源白石山世界地质公园游玩攻略-白石山世界地质公园门票多少钱/价格表-团购票价预定优惠-景点地址在哪里/图片介绍/参观预约/旅游游览顺序攻略及注意事项/营业时间-【携程攻略】
 - [p/qif3.jpg](https://www.trip.com/travel-guide/attraction/laiyuan/baishishan-world-geopark-101017/) Baishishan World Geopark Tickets [2026] - Promos, Prices, Reviews & Opening Hours | Trip.com
 
+## 车站资料与沿革
+
+- [京原铁路车站列表](https://zh.wikipedia.org/wiki/京原铁路车站列表)
+- [京原铁路运营沿革](https://zh.wikipedia.org/wiki/京原铁路#运营历史)
+- [五台山北站更名](https://www.xzrbw.com/info/1286/452486.htm)
+- [石景山南站停办客运](https://www.chinanews.com/sh/2014/04-01/6014299.shtml)
+- [集义庄站](https://zh.wikipedia.org/wiki/集义庄站)
+
+## 车站影像出处
+
+- [p/station5.jpg](https://www.amap.com/place/B000A44E2E) 燕山站站房
+- [p/station13.jpg](https://english.visitbeijing.com.cn/article/4JeMYVoZ0HZ) 百里峡站站名
+- [p/station25.jpg](https://k.sina.cn/article_6027651389_16746a93d00100yres.html) 涞源站站房
+- [p/station31.jpg](https://baike.so.com/gallery/list?eid=2006046&ghid=first&pic_idx=1&sid=2122848) 灵丘站站房
+- [p/station39.jpg](https://m.baike.com/wikiid/7743009929917984532) 更名前的五台山站
+- [p/station45.jpg](https://news.cnhubei.com/content/2024-03/23/content_17608262.html) 代县站站房
+
+## 站点坐标补充
+
+- [燕山站](https://zh.wikipedia.org/wiki/燕山站_(铁路))
+- [福山口站](https://mapcarta.com/N3221000847)
+- [塔崖驿站](https://baike.baidu.com/item/塔崖驿站/11016877)
+- [北屯站](https://zh.wikipedia.org/wiki/北屯站_(中国铁路))
+- [王董堡站](https://mapcarta.com/N9512571939)
+
+## 时光机及隧道
+
+- [十渡风景名胜区](https://www.wingontravel.com/discovery/scenic-shidu-scenic-area-10521080) 提供十渡铁路环境参考 p/shidu-rail.jpg，未核实摄影机位和日期。
+- [同济大学博物馆](https://museum.tongji.edu.cn/zgjzyjzwhzst/list.htm) 提供边靖楼沿革、台基和楼身参考尺度。
+- [首钢集团](https://www.shougang.com.cn/m1/sgyw/20261202/15400.html) 提供滑雪大跳台建设时间。
+- [铁道兵建设回忆](https://www.tdbzy.com/index.php?a=index&aid=495094&c=View&m=home) 提供京原铁路桥隧施工背景。
+- 旧景由人工智能根据参考照片推演。无历史原片。采用照片时，拍摄时间与目标年代需分开理解。
+
+## 按需加载的开放数据
+
+- 轨迹与桥隧标签来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，通过 [Overpass API](https://overpass-api.de/) 读取，遵循 ODbL。
+- 高程来自 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，Terrarium 编码，详见[分区数据来源和署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。
+- 本页列出资料出处。原图及基于原图的推演图均未发布到公开代码仓库，资料链接不授予再分发许可。

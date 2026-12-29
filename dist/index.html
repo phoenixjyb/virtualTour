@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>京原漫游 · 北京至原平</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101d1b"><link rel="stylesheet" href="style.css"><link rel="preload" as="image" href="rail.webp"></head>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101d1b"><link rel="stylesheet" href="style.css"><link rel="preload" as="image" href="materials.webp"><link rel="preload" as="image" href="rail.webp"></head>
 <body class="home">
 <div id="stage">
 <div id="sky"></div><canvas id="world"></canvas>
@@ -10,13 +10,13 @@
 </div>
 <header><button id="brand" title="返回片头"><svg viewBox="0 0 63 45" class="logo"><path d="M2 32 19 12l7 7L38 3l23 29M14 32 38 3l-5 17 7-5 12 17M23 32l9-9 10 9M7 38q12-5 25-1t24-1M16 42q7-3 17 0"/><circle cx="15" cy="6" r="3.2" fill="currentColor" stroke="none"/></svg>京原漫游</button>
 <nav id="routes" class="glass"><button id="rail" data-icon="train">京原铁路</button><button id="road" data-icon="car">京原公路</button></nav>
-<div id="toptools"><button id="sound" title="开启环境音" data-icon="mute"></button><button id="full" title="全屏" data-icon="full"></button><button id="about" title="漫游说明" data-icon="info"></button></div></header>
+<div id="toptools"><button id="directoryBtn" data-icon="train" title="全线车站"><span>全线车站</span></button><button id="sound" title="开启环境音" data-icon="mute"></button><button id="full" title="全屏" data-icon="full"></button><button id="about" title="漫游说明" data-icon="info"></button></div></header>
 <main id="intro"><div class="eyebrow" id="kicker"></div>
 <h1>北京<span><i></i>至<i></i></span>原平</h1>
 <p id="lead">从永定河畔出发，穿越太行山，走进滹沱河谷。</p>
-<div class="actions"><button id="begin" class="primary" data-icon="play">开始漫游</button><button id="places" class="glass" data-icon="grid">沿途看点</button></div></main>
+<div class="actions"><button id="begin" class="primary" data-icon="play">开始漫游</button><button id="places" class="glass" data-icon="grid">沿途看点</button><button class="glass" id="timeEntry"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l4 2"/></svg>时光机</button></div></main>
 <section id="caption" hidden><div id="placeLine"></div><h2 id="placeTitle"></h2><p id="placeText"></p><div class="actions"><button id="detail" class="glass" data-icon="pic">查看实景</button><button id="more" class="glass" data-icon="grid">沿途看点</button></div></section>
-<div id="switches" hidden><button class="glass" id="styleSwitch"></button><button class="glass" id="clean" title="隐藏界面" data-icon="hide"></button></div>
+<div id="switches" hidden><button class="glass" id="styleSwitch"></button><button id="tunnelHop" class="glass" title="从洞口前方开始播放"><svg viewBox="0 0 24 24"><path d="M3 20V11a9 9 0 0 1 18 0v9M6 20v-9a6 6 0 0 1 12 0v9M9 20l2-6m4 6-2-6"/></svg>下一隧道</button><button id="jumpTime" class="glass" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l4 2"/></svg>时光机</button><button class="glass" id="clean" title="隐藏界面" data-icon="hide"></button></div>
 <button id="restore" class="glass" title="显示界面" data-icon="eye"></button>
 <button id="inset" aria-label="展开线路地图"><canvas id="mini"></canvas><span data-icon="expand"></span></button>
 <footer>
@@ -25,5 +25,5 @@
 <div id="views"><button data-view="film" data-icon="film">电影漫游</button><button data-view="ride" data-icon="ride">第一视角</button><button data-view="fly" data-icon="fly">空中俯瞰</button><button data-view="map" data-icon="map">线路地图</button></div></div>
 </footer>
 <dialog id="modal"><div id="inner"></div><button id="close" title="关闭" data-icon="close"></button></dialog>
-<div id="toast" hidden></div>
-<script src="data.js"></script><script src="world.js"></script><script src="scenery.js"></script><script src="app.js"></script></body></html>
+<div id="boreName" class="glass" hidden></div><div id="toast" hidden></div>
+<script src="data.js"></script><script src="architecture.js"></script><script src="tunnels.js"></script><script src="roadbed.js"></script><script src="scenery.js"></script><script src="stations.js"></script><script src="surface.js"></script><script src="world.js"></script><script src="railway.js"></script><script src="app.js"></script></body></html>
